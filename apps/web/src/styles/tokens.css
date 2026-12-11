@@ -30,5 +30,12 @@
 
   /* Atmospheric Effects */
   --nv-glow-cyan: 0 0 24px rgba(34, 211, 238, 0.22);
+  --nv-glow-cyan-strong: 0 0 36px rgba(34, 211, 238, 0.42);
   --nv-glow-violet: 0 0 28px rgba(168, 85, 247, 0.24);
+  --nv-glow-crimson: 0 0 22px rgba(244, 63, 94, 0.28);
+
+  /* Motion Timing */
+  --nv-ease-cinematic: cubic-bezier(0.22, 1, 0.36, 1);
+  --nv-transition-fast: 160ms;
+  --nv-transition-screen: 420ms;
 }
