@@ -2,10 +2,36 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import {
   DISTRICT_METADATA,
   SCENE_KEYS,
+  type CombatHudSnapshot,
   type GameDistrictInfo,
   type GameEngineStatus,
+  type PlayerDeathPayload,
   type SceneKey,
 } from '@neon-veil/shared';
+
+export const INITIAL_COMBAT_HUD: CombatHudSnapshot = {
+  health: {
+    hp: 100,
+    maxHp: 100,
+    isDead: false,
+    isInvulnerable: false,
+  },
+  weapon: {
+    weaponId: 'pistol',
+    weaponName: 'MK-IV Pulse Pistol',
+    slotNumber: 1,
+    ammoInMag: 12,
+    magSize: 12,
+    reserveAmmo: 96,
+    isReloading: false,
+    reloadProgress: 0,
+  },
+  enemies: {
+    nearbyCount: 0,
+    totalAlive: 0,
+    defeatedCount: 0,
+  },
+};
 
 export interface GameShellState {
   engineStatus: GameEngineStatus;
@@ -15,6 +41,8 @@ export interface GameShellState {
   isPaused: boolean;
   districtName: string;
   sectorLabel: string;
+  combatHud: CombatHudSnapshot;
+  deathSummary: PlayerDeathPayload | null;
 }
 
 const initialState: GameShellState = {
@@ -25,6 +53,8 @@ const initialState: GameShellState = {
   isPaused: false,
   districtName: DISTRICT_METADATA.FORGOTTEN_DISTRICT.name,
   sectorLabel: DISTRICT_METADATA.FORGOTTEN_DISTRICT.sectorLabel,
+  combatHud: INITIAL_COMBAT_HUD,
+  deathSummary: null,
 };
 
 export const gameShellSlice = createSlice({
@@ -36,6 +66,8 @@ export const gameShellSlice = createSlice({
       state.preloadProgress = 0;
       state.lastError = null;
       state.isPaused = false;
+      state.deathSummary = null;
+      state.combatHud = INITIAL_COMBAT_HUD;
     },
     setPreloadProgress(state, action: PayloadAction<number>) {
       state.engineStatus = 'preloading';
@@ -60,6 +92,21 @@ export const gameShellSlice = createSlice({
       state.districtName = action.payload.districtName;
       state.sectorLabel = action.payload.sectorLabel;
     },
+    setCombatHud(state, action: PayloadAction<CombatHudSnapshot>) {
+      state.combatHud = action.payload;
+      if (!action.payload.health.isDead) {
+        state.deathSummary = null;
+      }
+    },
+    setPlayerDied(state, action: PayloadAction<PlayerDeathPayload>) {
+      state.deathSummary = action.payload;
+      state.isPaused = false;
+    },
+    clearPlayerDeath(state) {
+      state.deathSummary = null;
+      state.isPaused = false;
+      state.combatHud = INITIAL_COMBAT_HUD;
+    },
     resetEngineState() {
       return initialState;
     },
@@ -74,6 +121,9 @@ export const {
   setEngineError,
   setPaused,
   setDistrictInfo,
+  setCombatHud,
+  setPlayerDied,
+  clearPlayerDeath,
   resetEngineState,
 } = gameShellSlice.actions;
 
