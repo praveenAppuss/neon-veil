@@ -88,7 +88,7 @@ export function IntroPage() {
               type="button"
               onClick={() => {
                 audioFeedback.triggerConfirm();
-                navigate('/engine');
+                navigate('/play');
               }}
               className="inline-flex items-center gap-2.5 rounded border border-cyan-300/70 bg-gradient-to-r from-cyan-500/25 to-purple-500/25 px-6 py-3 font-display text-sm font-bold uppercase tracking-[0.2em] text-white shadow-neon-cyan transition-all duration-200 hover:-translate-y-0.5 hover:border-cyan-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
             >
