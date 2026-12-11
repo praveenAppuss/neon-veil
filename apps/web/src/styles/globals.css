@@ -1,0 +1,131 @@
+@import './tokens.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    background-color: var(--nv-bg-obsidian);
+    color: var(--nv-text-primary);
+    font-family: var(--nv-font-sans);
+  }
+}
+
+.nv-grid-backdrop {
+  background-image:
+    radial-gradient(circle at 20% 15%, rgba(34, 211, 238, 0.08), transparent 40%),
+    radial-gradient(circle at 80% 80%, rgba(168, 85, 247, 0.09), transparent 45%),
+    linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 40px 40px, 40px 40px;
+}
+
+.nv-scanline-overlay {
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0) 0px,
+    rgba(255, 255, 255, 0) 2px,
+    rgba(0, 0, 0, 0.16) 3px
+  );
+  pointer-events: none;
+}
+
+@keyframes nvRainDrop {
+  0% {
+    transform: translate3d(0, -18vh, 0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.45;
+  }
+  85% {
+    opacity: 0.35;
+  }
+  100% {
+    transform: translate3d(-3vw, 112vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes nvBeaconPulse {
+  0%,
+  100% {
+    opacity: 0.28;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes nvFogDrift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.55;
+  }
+  50% {
+    transform: translate3d(2%, -2%, 0) scale(1.06);
+    opacity: 0.8;
+  }
+}
+
+@keyframes nvScreenEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.nv-rain-streak {
+  animation: nvRainDrop linear infinite;
+  will-change: transform, opacity;
+}
+
+.nv-beacon-pulse {
+  animation: nvBeaconPulse 3.2s ease-in-out infinite;
+}
+
+.nv-fog-drift {
+  animation: nvFogDrift 14s ease-in-out infinite;
+}
+
+.nv-screen-enter {
+  animation: nvScreenEnter var(--nv-transition-screen) var(--nv-ease-cinematic) both;
+}
+
+.nv-chamfer-panel {
+  clip-path: polygon(
+    0 14px,
+    14px 0,
+    100% 0,
+    100% calc(100% - 14px),
+    calc(100% - 14px) 100%,
+    0 100%
+  );
+}
+
+.nv-title-glow {
+  text-shadow:
+    0 0 22px rgba(34, 211, 238, 0.35),
+    0 0 54px rgba(168, 85, 247, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nv-rain-streak,
+  .nv-beacon-pulse,
+  .nv-fog-drift,
+  .nv-screen-enter {
+    animation: none !important;
+    transition: none !important;
+  }
+}

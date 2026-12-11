@@ -1,0 +1,122 @@
+import { useEffect, useRef } from 'react';
+import { BRIDGE_EVENT_NAMES } from '@neon-veil/shared';
+import { createNeonVeilGame, GameBridge, type NeonVeilGameInstance } from '@neon-veil/game';
+import { useAppDispatch, useAppSelector } from '../../hooks/storeHooks';
+import { LoadingState } from '../../components/feedback/LoadingState';
+import { ErrorState } from '../../components/feedback/ErrorState';
+import {
+  resetEngineState,
+  setActiveScene,
+  setEngineBooting,
+  setEngineError,
+  setEngineReady,
+  setPreloadProgress,
+} from './gameShellSlice';
+
+/**
+ * React wrapper that mounts and manages the Phaser 3 canvas container,
+ * synchronizing lifecycle events through the typed GameBridge.
+ */
+export function PhaserCanvas() {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const bridgeRef = useRef<GameBridge | null>(null);
+  const dispatch = useAppDispatch();
+  const { engineStatus, activeScene, preloadProgress, lastError } = useAppSelector(
+    (state) => state.gameShell,
+  );
+  const settings = useAppSelector((state) => state.settings);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) {
+      return;
+    }
+
+    let instance: NeonVeilGameInstance | null = null;
+    let resizeObserver: ResizeObserver | null = null;
+
+    const bridge = new GameBridge();
+    bridgeRef.current = bridge;
+    dispatch(setEngineBooting());
+
+    const offScene = bridge.on(BRIDGE_EVENT_NAMES.SCENE_CHANGED, ({ scene }) => {
+      dispatch(setActiveScene(scene));
+    });
+    const offPreload = bridge.on(BRIDGE_EVENT_NAMES.PRELOAD_PROGRESS, ({ progress }) => {
+      dispatch(setPreloadProgress(progress));
+    });
+    const offReady = bridge.on(BRIDGE_EVENT_NAMES.ENGINE_READY, ({ activeScene: readyScene }) => {
+      dispatch(setEngineReady(readyScene));
+    });
+    const offError = bridge.on(BRIDGE_EVENT_NAMES.ENGINE_ERROR, ({ message }) => {
+      dispatch(setEngineError(message));
+    });
+
+    try {
+      instance = createNeonVeilGame({
+        parent: container,
+        bridge,
+      });
+
+      if (typeof ResizeObserver !== 'undefined') {
+        resizeObserver = new ResizeObserver((entries) => {
+          const entry = entries[0];
+          if (entry && instance) {
+            instance.resize(entry.contentRect.width, entry.contentRect.height);
+          }
+        });
+        resizeObserver.observe(container);
+      }
+    } catch (error) {
+      dispatch(
+        setEngineError(
+          error instanceof Error ? error.message : 'Unable to initialize Phaser 3 engine.',
+        ),
+      );
+    }
+
+    return () => {
+      offScene();
+      offPreload();
+      offReady();
+      offError();
+      resizeObserver?.disconnect();
+      instance?.destroy();
+      bridgeRef.current = null;
+      dispatch(resetEngineState());
+    };
+  }, [dispatch]);
+
+  useEffect(() => {
+    bridgeRef.current?.emit(BRIDGE_EVENT_NAMES.UI_APPLY_SETTINGS, settings);
+  }, [settings]);
+
+  return (
+    <div className="relative flex w-full flex-col gap-3">
+      <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-cyan-400/25 bg-[#07090F] shadow-neon-cyan">
+        <div ref={containerRef} className="h-full w-full" data-testid="phaser-canvas-container" />
+
+        {engineStatus === 'booting' || engineStatus === 'preloading' ? (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-veil-obsidian/70">
+            <LoadingState
+              label={`Booting Phaser 3 (${Math.round(preloadProgress * 100)}%)`}
+            />
+          </div>
+        ) : null}
+
+        {engineStatus === 'error' && lastError ? (
+          <div className="absolute inset-0 flex items-center justify-center bg-veil-obsidian/85 p-6">
+            <div className="max-w-md">
+              <ErrorState title="Phaser Engine Fault" message={lastError} />
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs text-veil-muted">
+        <span>Active Scene: {activeScene}</span>
+        <span>Stage 3 Engine Standby — Gameplay Arrives in Upcoming Stages</span>
+      </div>
+    </div>
+  );
+}
