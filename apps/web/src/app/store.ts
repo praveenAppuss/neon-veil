@@ -1,5 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit';
 import gameShellReducer from '../features/game/gameShellSlice';
+import settingsReducer from '../features/settings/settingsSlice';
 import systemReducer from '../features/system/systemSlice';
 
 export function createAppStore() {
@@ -7,6 +8,7 @@ export function createAppStore() {
     reducer: {
       system: systemReducer,
       gameShell: gameShellReducer,
+      settings: settingsReducer,
     },
   });
 }

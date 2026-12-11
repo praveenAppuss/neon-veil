@@ -2,8 +2,10 @@ import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
 import { CreditsPage } from '../pages/CreditsPage';
 import { EngineShellPage } from '../pages/EngineShellPage';
+import { IntroPage } from '../pages/IntroPage';
 import { LandingPage } from '../pages/LandingPage';
 import { MainMenuPage } from '../pages/MainMenuPage';
+import { SettingsPage } from '../pages/SettingsPage';
 import { SystemDiagnosticsPage } from '../pages/SystemDiagnosticsPage';
 
 function DiagnosticsShellLayout() {
@@ -22,6 +24,14 @@ export const router = createBrowserRouter([
   {
     path: '/menu',
     element: <MainMenuPage />,
+  },
+  {
+    path: '/intro',
+    element: <IntroPage />,
+  },
+  {
+    path: '/settings',
+    element: <SettingsPage />,
   },
   {
     path: '/credits',

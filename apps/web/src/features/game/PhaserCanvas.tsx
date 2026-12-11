@@ -19,10 +19,12 @@ import {
  */
 export function PhaserCanvas() {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const bridgeRef = useRef<GameBridge | null>(null);
   const dispatch = useAppDispatch();
   const { engineStatus, activeScene, preloadProgress, lastError } = useAppSelector(
     (state) => state.gameShell,
   );
+  const settings = useAppSelector((state) => state.settings);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -34,6 +36,7 @@ export function PhaserCanvas() {
     let resizeObserver: ResizeObserver | null = null;
 
     const bridge = new GameBridge();
+    bridgeRef.current = bridge;
     dispatch(setEngineBooting());
 
     const offScene = bridge.on(BRIDGE_EVENT_NAMES.SCENE_CHANGED, ({ scene }) => {
@@ -79,9 +82,14 @@ export function PhaserCanvas() {
       offError();
       resizeObserver?.disconnect();
       instance?.destroy();
+      bridgeRef.current = null;
       dispatch(resetEngineState());
     };
   }, [dispatch]);
+
+  useEffect(() => {
+    bridgeRef.current?.emit(BRIDGE_EVENT_NAMES.UI_APPLY_SETTINGS, settings);
+  }, [settings]);
 
   return (
     <div className="relative flex w-full flex-col gap-3">
@@ -107,7 +115,7 @@ export function PhaserCanvas() {
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs text-veil-muted">
         <span>Active Scene: {activeScene}</span>
-        <span>Stage 2 Architectural Shell — Gameplay Disabled</span>
+        <span>Stage 3 Engine Standby — Gameplay Arrives in Upcoming Stages</span>
       </div>
     </div>
   );
