@@ -22,4 +22,8 @@ export const BRIDGE_EVENT_NAMES = {
   ENGINE_ERROR: 'engine:error',
   UI_RESIZE_REQUEST: 'ui:resize_request',
   UI_NAVIGATE_SCENE: 'ui:navigate_scene',
+  UI_APPLY_SETTINGS: 'ui:apply_settings',
 } as const;
+
+export const GRAPHICS_QUALITY_OPTIONS = ['low', 'medium', 'high', 'ultra'] as const;
+export type GraphicsQuality = (typeof GRAPHICS_QUALITY_OPTIONS)[number];

@@ -1,5 +1,5 @@
-import { Activity, Cpu, Radio } from 'lucide-react';
-import { NavLink } from 'react-router-dom';
+import { Activity, Cpu, Home, Radio } from 'lucide-react';
+import { Link, NavLink } from 'react-router-dom';
 import { GAME_IDENTITY } from '@neon-veil/shared';
 import { useAppSelector } from '../../hooks/storeHooks';
 import { StatusBadge } from '../ui/StatusBadge';
@@ -21,7 +21,7 @@ export function HeaderBar() {
 
   return (
     <header className="flex h-shell-header items-center justify-between border-b border-veil-border bg-veil-charcoal/90 px-4 backdrop-blur-md sm:px-6">
-      <div className="flex items-center gap-3">
+      <Link to="/" className="flex items-center gap-3 transition-opacity hover:opacity-90">
         <div className="flex h-8 w-8 items-center justify-center rounded border border-cyan-400/40 bg-cyan-500/10 text-veil-cyan shadow-neon-cyan">
           <Radio className="h-4 w-4" />
         </div>
@@ -33,11 +33,24 @@ export function HeaderBar() {
             {GAME_IDENTITY.subtitle}
           </p>
         </div>
-      </div>
+      </Link>
 
       <nav aria-label="Primary navigation" className="flex items-center gap-2 sm:gap-3">
         <NavLink
-          to="/"
+          to="/menu"
+          className={({ isActive }) =>
+            `inline-flex items-center gap-1.5 rounded px-3 py-1.5 font-mono text-xs uppercase tracking-wider transition-colors ${
+              isActive
+                ? 'border border-cyan-400/40 bg-cyan-500/10 text-cyan-200'
+                : 'text-veil-muted hover:text-veil-text'
+            }`
+          }
+        >
+          <Home className="h-3.5 w-3.5" />
+          <span>Menu</span>
+        </NavLink>
+        <NavLink
+          to="/engine"
           end
           className={({ isActive }) =>
             `inline-flex items-center gap-1.5 rounded px-3 py-1.5 font-mono text-xs uppercase tracking-wider transition-colors ${
