@@ -1,8 +1,14 @@
 import Phaser from 'phaser';
-import { BRIDGE_EVENT_NAMES, SCENE_KEYS } from '@neon-veil/shared';
+import {
+  BRIDGE_EVENT_NAMES,
+  SCENE_KEYS,
+  type GameSettings,
+  type SceneKey,
+} from '@neon-veil/shared';
 import { GameBridge } from '../bridge/GameBridge';
 import { createPhaserConfig } from '../config/gameConfig';
 import { BootScene } from '../scenes/BootScene';
+import { ForgottenDistrictScene } from '../scenes/ForgottenDistrictScene';
 import { MainMenuScene } from '../scenes/MainMenuScene';
 import { PreloaderScene } from '../scenes/PreloaderScene';
 
@@ -18,6 +24,8 @@ export interface CreateNeonVeilGameOptions {
   width?: number;
   height?: number;
   bridge?: GameBridge;
+  initialScene?: SceneKey;
+  initialSettings?: GameSettings;
 }
 
 /**
@@ -30,11 +38,15 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
     parent: options.parent,
     width: options.width,
     height: options.height,
-    scenes: [BootScene, PreloaderScene, MainMenuScene],
+    scenes: [BootScene, PreloaderScene, MainMenuScene, ForgottenDistrictScene],
   });
 
   const game = new Phaser.Game(config);
   game.registry.set('bridge', bridge);
+  game.registry.set('initialScene', options.initialScene ?? SCENE_KEYS.MAIN_MENU);
+  if (options.initialSettings) {
+    game.registry.set('settings', options.initialSettings);
+  }
 
   const unsubscribeResize = bridge.on(BRIDGE_EVENT_NAMES.UI_RESIZE_REQUEST, ({ width, height }) => {
     if (width > 0 && height > 0) {
@@ -48,6 +60,10 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
     }
   });
 
+  const unsubscribeSettings = bridge.on(BRIDGE_EVENT_NAMES.UI_APPLY_SETTINGS, (nextSettings) => {
+    game.registry.set('settings', nextSettings);
+  });
+
   return {
     game,
     bridge,
@@ -59,6 +75,7 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
     destroy: () => {
       unsubscribeResize();
       unsubscribeNav();
+      unsubscribeSettings();
       bridge.clear();
       game.destroy(true);
     },
