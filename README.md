@@ -71,17 +71,47 @@ See [docs/git-workflow.md](./docs/git-workflow.md) and [docs/roadmap.md](./docs/
 
 ## Setup Direction (Progressive Stages)
 
-> **Current Status:** Stage 1 (Monorepo & Documentation Foundation) is complete. Application runtime dependencies will be installed progressively starting in Stage 2.
+> **Current Status:** Stage 2 (Core Application Architecture and Setup) is complete. Gameplay mechanics are intentionally deferred to upcoming stages.
 
-Once toolchains are bootstrapped in upcoming stages:
+### 1. Environment Variables
 
-1. **Environment variables:**
-   ```bash
-   cp .env.example .env
-   ```
-   Update local PostgreSQL credentials and generate a local `JWT_SECRET_KEY`.
-2. **Backend (`apps/api`):** Create a Python virtual environment, install FastAPI/SQLAlchemy/Alembic/Pytest dependencies, run Alembic migrations, and launch Uvicorn.
-3. **Frontend & Game Engine (`apps/web`, `packages/game`, `packages/shared`):** Install Node workspace dependencies, run type-checking/unit tests, and start the Vite development server.
+```bash
+cp .env.example .env
+```
+
+Update local PostgreSQL credentials (`DATABASE_URL` or `POSTGRES_*`) and generate a local `JWT_SECRET_KEY`. Never commit `.env` or real secrets.
+
+### 2. Frontend & Game Engine (`apps/web`, `packages/game`, `packages/shared`)
+
+```bash
+npm install
+npm run dev:web
+```
+
+Verification commands:
+
+```bash
+npm run typecheck
+npm run build
+npm run test:js
+```
+
+### 3. Backend API & Database (`apps/api`)
+
+```bash
+cd apps/api
+python -m venv .venv
+# Windows PowerShell:
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
+```
+
+Health check & tests:
+
+- `GET http://127.0.0.1:8000/api/v1/health` — confirms the API is running and reports honest PostgreSQL connectivity (`connected: true/false` without faking DB availability).
+- Run backend tests with `pytest -v` inside `apps/api`.
+- Once PostgreSQL is running and `DATABASE_URL` is configured in `.env`, Alembic commands (`alembic current`, `alembic upgrade head`) connect via `apps/api/alembic/env.py`.
 
 ---
 
