@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 4 — First Playable District and Player Movement
+- Added `ForgottenDistrictScene`, `FORGOTTEN_DISTRICT_MAP` (`2400x1600` main road, sidewalks, alleys, Substation Courtyard exploration zone with dormant Relay Beacon, damaged buildings, abandoned vehicles, barricades, and neon signs), and `AtmosphereSystem` lighting/rain effects.
+- Implemented modular top-down `PlayerCharacter` with procedural cyber-runner rig, walking stride & idle breathing animations, and Arcade Physics collision body.
+- Implemented `InputController` (WASD + Arrow keys + normalized diagonal speed + Escape pause edge trigger) and `CameraController` (smooth follow, deadzone, world bounds, responsive zoom).
+- Added `/play` route (`PlayPage`), `GameHudOverlay` (district name, prototype integrity bar, keyboard hints, pause button), and single guarded `PauseMenuOverlay` (Resume / Main Menu) wired through `GameBridge` and `gameShellSlice`.
+- Connected `IntroPage` **Continue** flow directly into The Forgotten District and added Vitest unit/integration coverage (`forgottenDistrict.test.ts`, `PlayPage.test.tsx`).
+
 ### Stage 3 — Premium Cyberpunk Landing Page and Main Menu
 - Added shared `GameSettings`, `GraphicsQuality`, and `UI_APPLY_SETTINGS` bridge contracts in `@neon-veil/shared`.
 - Built original CSS + SVG `CyberpunkBackdrop` with dystopian city skyline, atmospheric neon fog, warning beacons, rain streaks, and `prefers-reduced-motion` accessibility support.
