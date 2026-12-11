@@ -1,0 +1,27 @@
+{
+  "name": "neon-veil-monorepo",
+  "version": "0.2.0",
+  "private": true,
+  "description": "NEON VEIL: THE LAST SIGNAL — Browser-based cyberpunk action RPG monorepo",
+  "author": "Praveen MP",
+  "workspaces": [
+    "apps/web",
+    "packages/game",
+    "packages/shared"
+  ],
+  "scripts": {
+    "dev:web": "npm --workspace=@neon-veil/web run dev",
+    "build": "npm --workspace=@neon-veil/shared run build && npm --workspace=@neon-veil/game run build && npm --workspace=@neon-veil/web run build",
+    "build:web": "npm --workspace=@neon-veil/web run build",
+    "typecheck": "npm --workspace=@neon-veil/shared run typecheck && npm --workspace=@neon-veil/game run typecheck && npm --workspace=@neon-veil/web run typecheck",
+    "test:js": "npm --workspace=@neon-veil/game run test && npm --workspace=@neon-veil/web run test"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}
