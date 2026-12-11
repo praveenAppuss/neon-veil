@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 2 — Core Application Architecture and Setup
+- Configured npm workspaces (`apps/web`, `packages/game`, `packages/shared`) and shared `tsconfig.base.json`.
+- Implemented `@neon-veil/shared` constants, API types, game display/scene contracts, and React-Phaser bridge event contracts.
+- Implemented `@neon-veil/game` Phaser 3 engine shell (`createNeonVeilGame`, `GameBridge`, `BootScene`, `PreloaderScene`, `MainMenuScene`, resize/scaling support, `assets/` layout) with Vitest coverage.
+- Implemented `@neon-veil/web` React + Vite + TypeScript + Tailwind CSS shell, cyberpunk design tokens, React Router, Redux Toolkit store, Axios API client, ErrorBoundary, loading/error states, `PhaserCanvas` integration, and non-intrusive developer credit (**Developed by Praveen MP**).
+- Implemented `apps/api` FastAPI service with SQLAlchemy 2, PostgreSQL (`psycopg`), Alembic setup, Pydantic settings, JWT + Argon2 (`pwdlib`) security scaffold, CORS, logging, centralized exception handlers, `GET /api/v1/health`, and Pytest suite.
+
 ### Stage 1 — Monorepo & Documentation Foundation
 - Initialized Git repository on `main` and created `develop` integration branch connected to `origin`.
 - Established monorepo directory architecture (`apps/web`, `apps/api`, `packages/game`, `packages/shared`, `tests/`, `docs/`).
