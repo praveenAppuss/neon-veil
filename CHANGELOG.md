@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 5 — Combat System, Weapons and Enemy AI
+- Implemented modular combat architecture in `@neon-veil/game`: `CombatSystem`, `WeaponSystem`, `ProjectileSystem` (object-pooled), `DamageSystem`, `HealthSystem`, `EnemyAISystem`, `CombatVfxSystem`, and `CombatAudioSystem`.
+- Implemented mouse aiming, left-click shooting, 3 balanced weapons (**MK-IV Pulse Pistol**, **VX-9 Carbine**, **ARC-7 Plasma Lance**), weapon switching (`1`/`2`/`3`), ammunition & reload (`R`), muzzle flashes, projectile trails, hit sparks, and explosions.
+- Implemented 3 enemy archetypes (**Security Drone**, **Cyber Soldier**, **Heavy Security Unit**) with patrol routes, line-of-sight wall blocking (`lineOfSight.ts`), ranged spacing, attack cooldowns, and return-to-patrol behavior.
+- Upgraded `GameHudOverlay` with live Integrity bar, current weapon, ammo/reload state, and nearby threats counter; added `GameOverOverlay` with Restart District and Main Menu actions.
+- Added comprehensive Vitest suites (`combatSystems.test.ts`, `CombatHud.test.tsx`).
+
 ### Stage 4 — First Playable District and Player Movement
 - Added `ForgottenDistrictScene`, `FORGOTTEN_DISTRICT_MAP` (`2400x1600` main road, sidewalks, alleys, Substation Courtyard exploration zone with dormant Relay Beacon, damaged buildings, abandoned vehicles, barricades, and neon signs), and `AtmosphereSystem` lighting/rain effects.
 - Implemented modular top-down `PlayerCharacter` with procedural cyber-runner rig, walking stride & idle breathing animations, and Arcade Physics collision body.

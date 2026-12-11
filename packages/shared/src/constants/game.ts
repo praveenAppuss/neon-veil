@@ -31,11 +31,17 @@ export const BRIDGE_EVENT_NAMES = {
   ENGINE_ERROR: 'engine:error',
   GAME_PAUSE_CHANGED: 'game:pause_changed',
   GAME_DISTRICT_ENTERED: 'game:district_entered',
+  GAME_COMBAT_HUD_UPDATED: 'game:combat_hud_updated',
+  GAME_PLAYER_DIED: 'game:player_died',
   UI_RESIZE_REQUEST: 'ui:resize_request',
   UI_NAVIGATE_SCENE: 'ui:navigate_scene',
   UI_APPLY_SETTINGS: 'ui:apply_settings',
   UI_SET_PAUSED: 'ui:set_paused',
+  UI_RESTART_DISTRICT: 'ui:restart_district',
 } as const;
+
+export const WEAPON_IDS = ['pistol', 'assault_rifle', 'energy_weapon'] as const;
+export type WeaponId = (typeof WEAPON_IDS)[number];
 
 export const GRAPHICS_QUALITY_OPTIONS = ['low', 'medium', 'high', 'ultra'] as const;
 export type GraphicsQuality = (typeof GRAPHICS_QUALITY_OPTIONS)[number];

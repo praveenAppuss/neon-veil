@@ -7,11 +7,13 @@ import { useAppDispatch, useAppSelector } from '../../hooks/storeHooks';
 import {
   resetEngineState,
   setActiveScene,
+  setCombatHud,
   setDistrictInfo,
   setEngineBooting,
   setEngineError,
   setEngineReady,
   setPaused,
+  setPlayerDied,
   setPreloadProgress,
 } from './gameShellSlice';
 
@@ -71,6 +73,12 @@ export function PhaserCanvas({
     const offDistrict = bridge.on(BRIDGE_EVENT_NAMES.GAME_DISTRICT_ENTERED, (info) => {
       dispatch(setDistrictInfo(info));
     });
+    const offCombatHud = bridge.on(BRIDGE_EVENT_NAMES.GAME_COMBAT_HUD_UPDATED, (snapshot) => {
+      dispatch(setCombatHud(snapshot));
+    });
+    const offPlayerDied = bridge.on(BRIDGE_EVENT_NAMES.GAME_PLAYER_DIED, (payload) => {
+      dispatch(setPlayerDied(payload));
+    });
 
     try {
       instance = createNeonVeilGame({
@@ -104,6 +112,8 @@ export function PhaserCanvas({
       offError();
       offPause();
       offDistrict();
+      offCombatHud();
+      offPlayerDied();
       resizeObserver?.disconnect();
       instance?.destroy();
       bridgeRef.current = null;

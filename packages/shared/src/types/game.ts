@@ -1,4 +1,4 @@
-import type { GraphicsQuality, SceneKey } from '../constants/game';
+import type { GraphicsQuality, SceneKey, WeaponId } from '../constants/game';
 
 export type GameEngineStatus = 'idle' | 'booting' | 'preloading' | 'ready' | 'error';
 
@@ -26,6 +26,41 @@ export interface GameDistrictInfo {
   districtId: string;
   districtName: string;
   sectorLabel: string;
+}
+
+export interface PlayerHealthSnapshot {
+  hp: number;
+  maxHp: number;
+  isDead: boolean;
+  isInvulnerable: boolean;
+}
+
+export interface WeaponStatusSnapshot {
+  weaponId: WeaponId;
+  weaponName: string;
+  slotNumber: 1 | 2 | 3;
+  ammoInMag: number;
+  magSize: number;
+  reserveAmmo: number;
+  isReloading: boolean;
+  reloadProgress: number;
+}
+
+export interface EnemySummarySnapshot {
+  nearbyCount: number;
+  totalAlive: number;
+  defeatedCount: number;
+}
+
+export interface CombatHudSnapshot {
+  health: PlayerHealthSnapshot;
+  weapon: WeaponStatusSnapshot;
+  enemies: EnemySummarySnapshot;
+}
+
+export interface PlayerDeathPayload {
+  districtName: string;
+  enemiesDefeated: number;
 }
 
 export interface GameSettings {
