@@ -1,7 +1,9 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
+import { CreditsPage } from '../pages/CreditsPage';
 import { EngineShellPage } from '../pages/EngineShellPage';
 import { LandingPage } from '../pages/LandingPage';
+import { MainMenuPage } from '../pages/MainMenuPage';
 import { SystemDiagnosticsPage } from '../pages/SystemDiagnosticsPage';
 
 function DiagnosticsShellLayout() {
@@ -16,6 +18,14 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <LandingPage />,
+  },
+  {
+    path: '/menu',
+    element: <MainMenuPage />,
+  },
+  {
+    path: '/credits',
+    element: <CreditsPage />,
   },
   {
     path: '/engine',
