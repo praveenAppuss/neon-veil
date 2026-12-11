@@ -45,13 +45,15 @@ export class PreloaderScene extends Phaser.Scene {
   }
 
   create(): void {
-    // Emit completion when no external files are queued yet in Stage 2.
+    // Emit completion when no external files are queued yet.
     const bridge = this.registry.get('bridge') as GameBridge | undefined;
     bridge?.emit(BRIDGE_EVENT_NAMES.PRELOAD_PROGRESS, {
       progress: 1,
       currentAsset: 'engine-core',
     });
 
-    this.scene.start(SCENE_KEYS.MAIN_MENU);
+    const targetScene =
+      (this.registry.get('initialScene') as string | undefined) ?? SCENE_KEYS.MAIN_MENU;
+    this.scene.start(targetScene);
   }
 }

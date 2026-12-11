@@ -5,6 +5,7 @@ import { EngineShellPage } from '../pages/EngineShellPage';
 import { IntroPage } from '../pages/IntroPage';
 import { LandingPage } from '../pages/LandingPage';
 import { MainMenuPage } from '../pages/MainMenuPage';
+import { PlayPage } from '../pages/PlayPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { SystemDiagnosticsPage } from '../pages/SystemDiagnosticsPage';
 
@@ -28,6 +29,10 @@ export const router = createBrowserRouter([
   {
     path: '/intro',
     element: <IntroPage />,
+  },
+  {
+    path: '/play',
+    element: <PlayPage />,
   },
   {
     path: '/settings',

@@ -17,6 +17,17 @@ export interface GameViewportSize {
   height: number;
 }
 
+export interface GamePauseState {
+  paused: boolean;
+  source: 'keyboard' | 'ui';
+}
+
+export interface GameDistrictInfo {
+  districtId: string;
+  districtName: string;
+  sectorLabel: string;
+}
+
 export interface GameSettings {
   masterVolume: number;
   musicVolume: number;

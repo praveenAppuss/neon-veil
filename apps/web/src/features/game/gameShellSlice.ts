@@ -1,11 +1,20 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { SCENE_KEYS, type GameEngineStatus, type SceneKey } from '@neon-veil/shared';
+import {
+  DISTRICT_METADATA,
+  SCENE_KEYS,
+  type GameDistrictInfo,
+  type GameEngineStatus,
+  type SceneKey,
+} from '@neon-veil/shared';
 
 export interface GameShellState {
   engineStatus: GameEngineStatus;
   activeScene: SceneKey;
   preloadProgress: number;
   lastError: string | null;
+  isPaused: boolean;
+  districtName: string;
+  sectorLabel: string;
 }
 
 const initialState: GameShellState = {
@@ -13,6 +22,9 @@ const initialState: GameShellState = {
   activeScene: SCENE_KEYS.BOOT,
   preloadProgress: 0,
   lastError: null,
+  isPaused: false,
+  districtName: DISTRICT_METADATA.FORGOTTEN_DISTRICT.name,
+  sectorLabel: DISTRICT_METADATA.FORGOTTEN_DISTRICT.sectorLabel,
 };
 
 export const gameShellSlice = createSlice({
@@ -23,6 +35,7 @@ export const gameShellSlice = createSlice({
       state.engineStatus = 'booting';
       state.preloadProgress = 0;
       state.lastError = null;
+      state.isPaused = false;
     },
     setPreloadProgress(state, action: PayloadAction<number>) {
       state.engineStatus = 'preloading';
@@ -40,6 +53,13 @@ export const gameShellSlice = createSlice({
       state.engineStatus = 'error';
       state.lastError = action.payload;
     },
+    setPaused(state, action: PayloadAction<boolean>) {
+      state.isPaused = action.payload;
+    },
+    setDistrictInfo(state, action: PayloadAction<GameDistrictInfo>) {
+      state.districtName = action.payload.districtName;
+      state.sectorLabel = action.payload.sectorLabel;
+    },
     resetEngineState() {
       return initialState;
     },
@@ -52,6 +72,8 @@ export const {
   setActiveScene,
   setEngineReady,
   setEngineError,
+  setPaused,
+  setDistrictInfo,
   resetEngineState,
 } = gameShellSlice.actions;
 

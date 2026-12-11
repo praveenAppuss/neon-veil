@@ -1,25 +1,38 @@
 import { useEffect, useRef } from 'react';
-import { BRIDGE_EVENT_NAMES } from '@neon-veil/shared';
+import { BRIDGE_EVENT_NAMES, SCENE_KEYS, type SceneKey } from '@neon-veil/shared';
 import { createNeonVeilGame, GameBridge, type NeonVeilGameInstance } from '@neon-veil/game';
-import { useAppDispatch, useAppSelector } from '../../hooks/storeHooks';
-import { LoadingState } from '../../components/feedback/LoadingState';
 import { ErrorState } from '../../components/feedback/ErrorState';
+import { LoadingState } from '../../components/feedback/LoadingState';
+import { useAppDispatch, useAppSelector } from '../../hooks/storeHooks';
 import {
   resetEngineState,
   setActiveScene,
+  setDistrictInfo,
   setEngineBooting,
   setEngineError,
   setEngineReady,
+  setPaused,
   setPreloadProgress,
 } from './gameShellSlice';
 
+interface PhaserCanvasProps {
+  initialScene?: SceneKey;
+  fullBleed?: boolean;
+  onBridgeReady?: (bridge: GameBridge | null) => void;
+}
+
 /**
  * React wrapper that mounts and manages the Phaser 3 canvas container,
- * synchronizing lifecycle events through the typed GameBridge.
+ * synchronizing lifecycle, pause state, and district events through GameBridge.
  */
-export function PhaserCanvas() {
+export function PhaserCanvas({
+  initialScene = SCENE_KEYS.MAIN_MENU,
+  fullBleed = false,
+  onBridgeReady,
+}: PhaserCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const bridgeRef = useRef<GameBridge | null>(null);
+  const initialSettingsRef = useRef(useAppSelector((state) => state.settings));
   const dispatch = useAppDispatch();
   const { engineStatus, activeScene, preloadProgress, lastError } = useAppSelector(
     (state) => state.gameShell,
@@ -37,6 +50,7 @@ export function PhaserCanvas() {
 
     const bridge = new GameBridge();
     bridgeRef.current = bridge;
+    onBridgeReady?.(bridge);
     dispatch(setEngineBooting());
 
     const offScene = bridge.on(BRIDGE_EVENT_NAMES.SCENE_CHANGED, ({ scene }) => {
@@ -51,11 +65,19 @@ export function PhaserCanvas() {
     const offError = bridge.on(BRIDGE_EVENT_NAMES.ENGINE_ERROR, ({ message }) => {
       dispatch(setEngineError(message));
     });
+    const offPause = bridge.on(BRIDGE_EVENT_NAMES.GAME_PAUSE_CHANGED, ({ paused }) => {
+      dispatch(setPaused(paused));
+    });
+    const offDistrict = bridge.on(BRIDGE_EVENT_NAMES.GAME_DISTRICT_ENTERED, (info) => {
+      dispatch(setDistrictInfo(info));
+    });
 
     try {
       instance = createNeonVeilGame({
         parent: container,
         bridge,
+        initialScene,
+        initialSettings: initialSettingsRef.current,
       });
 
       if (typeof ResizeObserver !== 'undefined') {
@@ -80,20 +102,29 @@ export function PhaserCanvas() {
       offPreload();
       offReady();
       offError();
+      offPause();
+      offDistrict();
       resizeObserver?.disconnect();
       instance?.destroy();
       bridgeRef.current = null;
+      onBridgeReady?.(null);
       dispatch(resetEngineState());
     };
-  }, [dispatch]);
+  }, [dispatch, initialScene, onBridgeReady]);
 
   useEffect(() => {
     bridgeRef.current?.emit(BRIDGE_EVENT_NAMES.UI_APPLY_SETTINGS, settings);
   }, [settings]);
 
   return (
-    <div className="relative flex w-full flex-col gap-3">
-      <div className="relative aspect-video w-full overflow-hidden rounded-lg border border-cyan-400/25 bg-[#07090F] shadow-neon-cyan">
+    <div className={`relative flex w-full flex-col ${fullBleed ? 'h-full' : 'gap-3'}`}>
+      <div
+        className={`relative w-full overflow-hidden bg-[#07090F] ${
+          fullBleed
+            ? 'h-full flex-1'
+            : 'aspect-video rounded-lg border border-cyan-400/25 shadow-neon-cyan'
+        }`}
+      >
         <div ref={containerRef} className="h-full w-full" data-testid="phaser-canvas-container" />
 
         {engineStatus === 'booting' || engineStatus === 'preloading' ? (
@@ -113,10 +144,12 @@ export function PhaserCanvas() {
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs text-veil-muted">
-        <span>Active Scene: {activeScene}</span>
-        <span>Stage 3 Engine Standby — Gameplay Arrives in Upcoming Stages</span>
-      </div>
+      {!fullBleed ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs text-veil-muted">
+          <span>Active Scene: {activeScene}</span>
+          <span>Stage 4 Engine Shell — {activeScene}</span>
+        </div>
+      ) : null}
     </div>
   );
 }
