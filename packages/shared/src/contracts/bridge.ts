@@ -1,11 +1,13 @@
 import { BRIDGE_EVENT_NAMES, type SceneKey } from '../constants/game';
 import type {
+  CombatHudSnapshot,
   GameBootProgress,
   GameDistrictInfo,
   GamePauseState,
   GameSceneState,
   GameSettings,
   GameViewportSize,
+  PlayerDeathPayload,
 } from '../types/game';
 
 export interface GameToUiEventMap {
@@ -15,6 +17,8 @@ export interface GameToUiEventMap {
   [BRIDGE_EVENT_NAMES.ENGINE_ERROR]: { message: string };
   [BRIDGE_EVENT_NAMES.GAME_PAUSE_CHANGED]: GamePauseState;
   [BRIDGE_EVENT_NAMES.GAME_DISTRICT_ENTERED]: GameDistrictInfo;
+  [BRIDGE_EVENT_NAMES.GAME_COMBAT_HUD_UPDATED]: CombatHudSnapshot;
+  [BRIDGE_EVENT_NAMES.GAME_PLAYER_DIED]: PlayerDeathPayload;
 }
 
 export interface UiToGameEventMap {
@@ -22,6 +26,7 @@ export interface UiToGameEventMap {
   [BRIDGE_EVENT_NAMES.UI_NAVIGATE_SCENE]: { scene: SceneKey };
   [BRIDGE_EVENT_NAMES.UI_APPLY_SETTINGS]: GameSettings;
   [BRIDGE_EVENT_NAMES.UI_SET_PAUSED]: { paused: boolean };
+  [BRIDGE_EVENT_NAMES.UI_RESTART_DISTRICT]: Record<string, never>;
 }
 
 export type BridgeEventMap = GameToUiEventMap & UiToGameEventMap;
