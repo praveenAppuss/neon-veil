@@ -20,6 +20,7 @@ import type { InputController } from './InputController';
 import { PlayerStatsSystem } from './PlayerStatsSystem';
 import { ProjectileSystem, type PooledProjectile } from './ProjectileSystem';
 import { WeaponSystem } from './WeaponSystem';
+import type { RectArea } from '../world/forgottenDistrictMap';
 
 const HUD_SYNC_INTERVAL_MS = 100;
 
@@ -56,6 +57,7 @@ export class CombatSystem {
     settings?: GameSettings,
     options?: {
       spawnInitialEnemies?: boolean;
+      obstacles?: readonly RectArea[];
       initialSkills?: SkillLevelsMap;
       initialLoadout?: (WeaponId | null)[];
       initialWeaponUpgrades?: WeaponUpgradesMap;
@@ -96,6 +98,7 @@ export class CombatSystem {
       this.audioSystem,
       {
         spawnInitialUnits: options?.spawnInitialEnemies,
+        obstacles: options?.obstacles,
         onEnemyDefeated: options?.onEnemyDefeated,
       },
     );
@@ -207,6 +210,13 @@ export class CombatSystem {
     this.weaponSystem.setLoadout(loadout, upgrades);
     this.player.setWeaponColor(this.weaponSystem.getActiveConfig().projectileColor);
     this.emitHudSnapshot(this.scene.time.now, true);
+  }
+
+  public applyEnvironmentalDamage(amount: number, nowMs: number): void {
+    if (this.playerHealth.isDead()) {
+      return;
+    }
+    this.damagePlayer(amount, nowMs);
   }
 
   public update(nowMs: number, paused: boolean): void {

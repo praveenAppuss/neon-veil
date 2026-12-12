@@ -17,6 +17,7 @@ export {
   type MovementVector,
 } from './systems/InputController';
 export { CameraController, type CameraBoundsConfig } from './systems/CameraController';
+export { EnvironmentManager } from './systems/EnvironmentManager';
 export { AtmosphereSystem } from './systems/AtmosphereSystem';
 export { CombatSystem } from './systems/CombatSystem';
 export { WeaponSystem } from './systems/WeaponSystem';
@@ -64,3 +65,14 @@ export {
   type BuildingBlock,
   type ObstacleProp,
 } from './world/forgottenDistrictMap';
+export {
+  ENVIRONMENT_MAPS,
+  getEnvironmentMap,
+  getEnvironmentColliders,
+  clampToEnvironmentBounds,
+  isPointInRect,
+  type EnvironmentMapConfig,
+  type EnvironmentVisualTheme,
+  type HazardZoneSpec,
+  type SecurityDoorSpec,
+} from './world/environments';

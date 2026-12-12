@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   BRIDGE_EVENT_NAMES,
   SCENE_KEYS,
+  type EnvironmentId,
   type GameSettings,
   type SceneKey,
   type SkillLevelsMap,
@@ -29,6 +30,7 @@ export interface CreateNeonVeilGameOptions {
   bridge?: GameBridge;
   initialScene?: SceneKey;
   initialSettings?: GameSettings;
+  initialEnvironmentId?: EnvironmentId;
   initialMissionId?: string;
   initialTotalXp?: number;
   initialSkills?: SkillLevelsMap;
@@ -54,6 +56,9 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
   game.registry.set('initialScene', options.initialScene ?? SCENE_KEYS.MAIN_MENU);
   if (options.initialSettings) {
     game.registry.set('settings', options.initialSettings);
+  }
+  if (options.initialEnvironmentId) {
+    game.registry.set('initialEnvironmentId', options.initialEnvironmentId);
   }
   if (options.initialMissionId) {
     game.registry.set('initialMissionId', options.initialMissionId);
