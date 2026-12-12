@@ -1,5 +1,8 @@
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { useInRouterContext, useLocation } from 'react-router-dom';
 import { GAME_IDENTITY } from '@neon-veil/shared';
+import { useAppSelector } from '../../hooks/storeHooks';
+import { audioFeedback } from '../../services/audioFeedback';
 import { CyberpunkBackdrop } from './CyberpunkBackdrop';
 
 interface GameViewportLayoutProps {
@@ -7,13 +10,29 @@ interface GameViewportLayoutProps {
   topSlot?: ReactNode;
 }
 
+function RouterAudioSync() {
+  const location = useLocation();
+  useEffect(() => {
+    audioFeedback.syncRouteMusic(location.pathname);
+  }, [location.pathname]);
+  return null;
+}
+
 /**
  * Full-bleed atmospheric viewport layout for the Landing Page, Main Menu,
- * Story Intro, Settings, and Credits screens.
+ * Story Intro, Arsenal, World Map, Progression, Settings, and Credits screens.
  */
 export function GameViewportLayout({ children, topSlot }: GameViewportLayoutProps) {
+  const settings = useAppSelector((state) => state.settings);
+  const inRouter = useInRouterContext();
+
+  useEffect(() => {
+    audioFeedback.syncSettings(settings);
+  }, [settings]);
+
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-veil-obsidian text-veil-text">
+      {inRouter ? <RouterAudioSync /> : null}
       <CyberpunkBackdrop />
 
       <div className="relative z-10 flex min-h-screen flex-col">

@@ -149,3 +149,12 @@
     transition: none !important;
   }
 }
+
+html.nv-reduced-motion .nv-rain-streak,
+html.nv-reduced-motion .nv-beacon-pulse,
+html.nv-reduced-motion .nv-fog-drift,
+html.nv-reduced-motion .nv-screen-enter,
+html.nv-reduced-motion .nv-skill-unlock {
+  animation: none !important;
+  transition: none !important;
+}
