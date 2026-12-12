@@ -5,6 +5,9 @@ import {
   type CombatHudSnapshot,
   type GameDistrictInfo,
   type GameEngineStatus,
+  type MissionCompletedPayload,
+  type MissionFailedPayload,
+  type MissionSnapshot,
   type PlayerDeathPayload,
   type SceneKey,
 } from '@neon-veil/shared';
@@ -43,6 +46,9 @@ export interface GameShellState {
   sectorLabel: string;
   combatHud: CombatHudSnapshot;
   deathSummary: PlayerDeathPayload | null;
+  mission: MissionSnapshot | null;
+  missionCompleted: MissionCompletedPayload | null;
+  missionFailed: MissionFailedPayload | null;
 }
 
 const initialState: GameShellState = {
@@ -55,6 +61,9 @@ const initialState: GameShellState = {
   sectorLabel: DISTRICT_METADATA.FORGOTTEN_DISTRICT.sectorLabel,
   combatHud: INITIAL_COMBAT_HUD,
   deathSummary: null,
+  mission: null,
+  missionCompleted: null,
+  missionFailed: null,
 };
 
 export const gameShellSlice = createSlice({
@@ -67,6 +76,8 @@ export const gameShellSlice = createSlice({
       state.lastError = null;
       state.isPaused = false;
       state.deathSummary = null;
+      state.missionCompleted = null;
+      state.missionFailed = null;
       state.combatHud = INITIAL_COMBAT_HUD;
     },
     setPreloadProgress(state, action: PayloadAction<number>) {
@@ -102,8 +113,27 @@ export const gameShellSlice = createSlice({
       state.deathSummary = action.payload;
       state.isPaused = false;
     },
+    setMissionSnapshot(state, action: PayloadAction<MissionSnapshot>) {
+      state.mission = action.payload;
+      if (action.payload.status === 'active') {
+        state.missionCompleted = null;
+        state.missionFailed = null;
+      }
+    },
+    setMissionCompleted(state, action: PayloadAction<MissionCompletedPayload>) {
+      state.missionCompleted = action.payload;
+      state.missionFailed = null;
+      state.isPaused = false;
+    },
+    setMissionFailed(state, action: PayloadAction<MissionFailedPayload>) {
+      state.missionFailed = action.payload;
+      state.missionCompleted = null;
+      state.isPaused = false;
+    },
     clearPlayerDeath(state) {
       state.deathSummary = null;
+      state.missionCompleted = null;
+      state.missionFailed = null;
       state.isPaused = false;
       state.combatHud = INITIAL_COMBAT_HUD;
     },
@@ -123,6 +153,9 @@ export const {
   setDistrictInfo,
   setCombatHud,
   setPlayerDied,
+  setMissionSnapshot,
+  setMissionCompleted,
+  setMissionFailed,
   clearPlayerDeath,
   resetEngineState,
 } = gameShellSlice.actions;

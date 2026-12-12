@@ -1,4 +1,4 @@
-import type { GraphicsQuality, SceneKey, WeaponId } from '../constants/game';
+import type { GraphicsQuality, ObjectiveType, SceneKey, WeaponId } from '../constants/game';
 
 export type GameEngineStatus = 'idle' | 'booting' | 'preloading' | 'ready' | 'error';
 
@@ -61,6 +61,84 @@ export interface CombatHudSnapshot {
 export interface PlayerDeathPayload {
   districtName: string;
   enemiesDefeated: number;
+}
+
+export type MissionStatus = 'idle' | 'active' | 'completed' | 'failed';
+export type WavePhaseStatus = 'idle' | 'active' | 'intermission' | 'completed';
+
+export interface MissionObjectiveSnapshot {
+  id: string;
+  type: ObjectiveType;
+  label: string;
+  current: number;
+  target: number;
+  completed: boolean;
+}
+
+export interface MissionWaveSnapshot {
+  currentWave: number;
+  totalWaves: number;
+  status: WavePhaseStatus;
+  enemiesRemainingInWave: number;
+  intermissionSecondsRemaining: number;
+}
+
+export interface MissionRewardSummary {
+  baseMissionXp: number;
+  eliminationXp: number;
+  waveBonusXp: number;
+  totalXpEarned: number;
+  enemiesEliminated: number;
+}
+
+export interface MissionNotificationPayload {
+  id: string;
+  title: string;
+  message: string;
+  tone: 'cyan' | 'violet' | 'emerald' | 'crimson';
+}
+
+export interface MissionSnapshot {
+  missionId: string;
+  missionTitle: string;
+  missionDescription: string;
+  nextMissionId: string | null;
+  status: MissionStatus;
+  failureReason: string | null;
+  objectives: MissionObjectiveSnapshot[];
+  wave: MissionWaveSnapshot;
+  xpEarned: number;
+  totalPlayerXp: number;
+  latestNotification: MissionNotificationPayload | null;
+}
+
+export interface MissionCompletedPayload {
+  missionId: string;
+  missionTitle: string;
+  nextMissionId: string | null;
+  objectivesCompleted: number;
+  totalObjectives: number;
+  rewards: MissionRewardSummary;
+  totalPlayerXp: number;
+}
+
+export interface MissionFailedPayload {
+  missionId: string;
+  missionTitle: string;
+  reason: string;
+  objectivesCompleted: number;
+  totalObjectives: number;
+  enemiesEliminated: number;
+  xpEarned: number;
+}
+
+export interface PlayerProgressionSnapshot {
+  totalXp: number;
+  level: number;
+  completedMissionIds: string[];
+  currentMissionId: string;
+  missionsCompletedCount: number;
+  totalEliminations: number;
 }
 
 export interface GameSettings {

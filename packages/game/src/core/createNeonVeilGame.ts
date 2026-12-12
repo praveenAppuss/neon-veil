@@ -26,6 +26,8 @@ export interface CreateNeonVeilGameOptions {
   bridge?: GameBridge;
   initialScene?: SceneKey;
   initialSettings?: GameSettings;
+  initialMissionId?: string;
+  initialTotalXp?: number;
 }
 
 /**
@@ -46,6 +48,12 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
   game.registry.set('initialScene', options.initialScene ?? SCENE_KEYS.MAIN_MENU);
   if (options.initialSettings) {
     game.registry.set('settings', options.initialSettings);
+  }
+  if (options.initialMissionId) {
+    game.registry.set('initialMissionId', options.initialMissionId);
+  }
+  if (typeof options.initialTotalXp === 'number') {
+    game.registry.set('initialTotalXp', options.initialTotalXp);
   }
 
   const unsubscribeResize = bridge.on(BRIDGE_EVENT_NAMES.UI_RESIZE_REQUEST, ({ width, height }) => {

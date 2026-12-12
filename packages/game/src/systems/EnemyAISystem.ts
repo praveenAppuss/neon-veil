@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ENEMY_ARCHETYPES, FORGOTTEN_DISTRICT_ENEMY_SPAWNS } from '../config/enemies';
+import type { WaveEnemyEntry } from '../config/missions';
 import { EnemyUnit } from '../entities/EnemyUnit';
 import { getDistrictColliders, type RectArea } from '../world/forgottenDistrictMap';
 import { hasLineOfSight, selectEnemyBehavior } from '../world/lineOfSight';
@@ -23,6 +24,7 @@ export class EnemyAISystem {
   private readonly projectiles: ProjectileSystem;
   private readonly vfx: CombatVfxSystem;
   private readonly audio: CombatAudioSystem;
+  private readonly onEnemyDefeated?: () => void;
   private defeatedCount = 0;
 
   constructor(
@@ -30,21 +32,42 @@ export class EnemyAISystem {
     projectiles: ProjectileSystem,
     vfx: CombatVfxSystem,
     audio: CombatAudioSystem,
+    options?: { spawnInitialUnits?: boolean; onEnemyDefeated?: () => void },
   ) {
     this.scene = scene;
     this.projectiles = projectiles;
     this.vfx = vfx;
     this.audio = audio;
+    this.onEnemyDefeated = options?.onEnemyDefeated;
     this.obstacles = getDistrictColliders();
     this.group = scene.physics.add.group({ runChildUpdate: false });
 
-    for (const [index, spec] of FORGOTTEN_DISTRICT_ENEMY_SPAWNS.entries()) {
-      const archetype = ENEMY_ARCHETYPES[spec.archetype];
-      const unit = new EnemyUnit(scene, spec, archetype);
-      // Stagger line-of-sight checks across frames so CPU cost stays smooth.
-      unit.lastLosCheckMs = -index * 20;
+    if (options?.spawnInitialUnits !== false) {
+      for (const [index, spec] of FORGOTTEN_DISTRICT_ENEMY_SPAWNS.entries()) {
+        const archetype = ENEMY_ARCHETYPES[spec.archetype];
+        const unit = new EnemyUnit(scene, spec, archetype);
+        // Stagger line-of-sight checks across frames so CPU cost stays smooth.
+        unit.lastLosCheckMs = -index * 20;
+        this.enemies.push(unit);
+        this.group.add(unit.container);
+      }
+    }
+  }
+
+  public spawnWaveUnits(entries: readonly WaveEnemyEntry[], waveNumber: number): void {
+    for (const [index, entry] of entries.entries()) {
+      const archetype = ENEMY_ARCHETYPES[entry.archetype];
+      const spec = {
+        id: `wave-${waveNumber}-unit-${index}-${Date.now()}`,
+        archetype: entry.archetype,
+        waypoints: entry.waypoints.length > 0 ? entry.waypoints : [{ x: entry.x, y: entry.y }],
+      };
+      const unit = new EnemyUnit(this.scene, spec, archetype);
+      unit.container.setPosition(entry.x, entry.y);
+      unit.lastLosCheckMs = -(index % 6) * 20;
       this.enemies.push(unit);
       this.group.add(unit.container);
+      this.vfx.spawnHitEffect(entry.x, entry.y, archetype.accentColor, 1.15);
     }
   }
 
@@ -139,6 +162,7 @@ export class EnemyAISystem {
       );
       this.vfx.shakeCamera(enemy.config.id === 'heavy_unit' ? 0.006 : 0.003, 120);
       this.removeEnemy(enemy);
+      this.onEnemyDefeated?.();
       return true;
     }
 

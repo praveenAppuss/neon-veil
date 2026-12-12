@@ -39,6 +39,7 @@ export class CombatSystem {
 
   private lastHudSyncMs = -Infinity;
   private deathEmitted = false;
+  private readonly onPlayerDied?: () => void;
   private readonly colliders: Phaser.Physics.Arcade.Collider[] = [];
 
   constructor(
@@ -48,11 +49,17 @@ export class CombatSystem {
     worldColliders: Phaser.Physics.Arcade.StaticGroup,
     bridge?: GameBridge,
     settings?: GameSettings,
+    options?: {
+      spawnInitialEnemies?: boolean;
+      onEnemyDefeated?: () => void;
+      onPlayerDied?: () => void;
+    },
   ) {
     this.scene = scene;
     this.player = player;
     this.input = input;
     this.bridge = bridge;
+    this.onPlayerDied = options?.onPlayerDied;
 
     this.playerHealth = new HealthSystem({ maxHp: 100, invulnerabilityDurationMs: 900 });
     this.weaponSystem = new WeaponSystem();
@@ -69,6 +76,10 @@ export class CombatSystem {
       this.projectileSystem,
       this.vfxSystem,
       this.audioSystem,
+      {
+        spawnInitialUnits: options?.spawnInitialEnemies,
+        onEnemyDefeated: options?.onEnemyDefeated,
+      },
     );
 
     this.player.setWeaponColor(this.weaponSystem.getActiveConfig().projectileColor);
@@ -277,6 +288,7 @@ export class CombatSystem {
         districtName: DISTRICT_METADATA.FORGOTTEN_DISTRICT.name,
         enemiesDefeated: summary.defeatedCount,
       });
+      this.onPlayerDied?.();
     }
   }
 

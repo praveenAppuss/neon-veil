@@ -7,6 +7,9 @@ import type {
   GameSceneState,
   GameSettings,
   GameViewportSize,
+  MissionCompletedPayload,
+  MissionFailedPayload,
+  MissionSnapshot,
   PlayerDeathPayload,
 } from '../types/game';
 
@@ -19,6 +22,9 @@ export interface GameToUiEventMap {
   [BRIDGE_EVENT_NAMES.GAME_DISTRICT_ENTERED]: GameDistrictInfo;
   [BRIDGE_EVENT_NAMES.GAME_COMBAT_HUD_UPDATED]: CombatHudSnapshot;
   [BRIDGE_EVENT_NAMES.GAME_PLAYER_DIED]: PlayerDeathPayload;
+  [BRIDGE_EVENT_NAMES.GAME_MISSION_UPDATED]: MissionSnapshot;
+  [BRIDGE_EVENT_NAMES.GAME_MISSION_COMPLETED]: MissionCompletedPayload;
+  [BRIDGE_EVENT_NAMES.GAME_MISSION_FAILED]: MissionFailedPayload;
 }
 
 export interface UiToGameEventMap {
@@ -27,6 +33,7 @@ export interface UiToGameEventMap {
   [BRIDGE_EVENT_NAMES.UI_APPLY_SETTINGS]: GameSettings;
   [BRIDGE_EVENT_NAMES.UI_SET_PAUSED]: { paused: boolean };
   [BRIDGE_EVENT_NAMES.UI_RESTART_DISTRICT]: Record<string, never>;
+  [BRIDGE_EVENT_NAMES.UI_START_MISSION]: { missionId: string };
 }
 
 export type BridgeEventMap = GameToUiEventMap & UiToGameEventMap;

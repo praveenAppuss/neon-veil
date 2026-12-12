@@ -26,6 +26,16 @@ export { ProjectileSystem } from './systems/ProjectileSystem';
 export { EnemyAISystem } from './systems/EnemyAISystem';
 export { CombatVfxSystem } from './systems/CombatVfxSystem';
 export { CombatAudioSystem, type CombatAudioCue } from './systems/CombatAudioSystem';
+export { MissionManager, computeLevelFromXp } from './systems/MissionManager';
+export { WaveManager, type WaveManagerCallbacks } from './systems/WaveManager';
+export { MissionInteractables } from './entities/MissionInteractables';
+export {
+  MISSION_CATALOG,
+  getMissionConfig,
+  type MissionConfig,
+  type MissionWaveConfig,
+  type MissionObjectiveConfig,
+} from './config/missions';
 export { WEAPON_CONFIGS, WEAPON_SLOT_MAP, type WeaponConfig } from './config/weapons';
 export {
   ENEMY_ARCHETYPES,

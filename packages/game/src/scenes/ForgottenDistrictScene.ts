@@ -1,23 +1,27 @@
 import Phaser from 'phaser';
 import {
   BRIDGE_EVENT_NAMES,
+  DEFAULT_MISSION_ID,
   DISTRICT_METADATA,
   SCENE_KEYS,
   type GameSettings,
 } from '@neon-veil/shared';
 import type { GameBridge } from '../bridge/GameBridge';
+import { MissionInteractables } from '../entities/MissionInteractables';
 import { PlayerCharacter } from '../entities/PlayerCharacter';
 import { AtmosphereSystem } from '../systems/AtmosphereSystem';
 import { CameraController } from '../systems/CameraController';
 import { CombatSystem } from '../systems/CombatSystem';
 import { InputController } from '../systems/InputController';
+import { MissionManager } from '../systems/MissionManager';
+import { WaveManager } from '../systems/WaveManager';
 import { buildForgottenDistrictWorld } from '../world/ForgottenDistrictRenderer';
 import { FORGOTTEN_DISTRICT_MAP } from '../world/forgottenDistrictMap';
 
 /**
  * First playable cyberpunk district scene: THE FORGOTTEN DISTRICT.
- * Supports smooth 8-directional exploration, mouse aiming & ranged combat,
- * enemy AI patrols, obstacle/world collisions, camera tracking, and pause/restart.
+ * Integrates exploration, mouse-aimed combat, multi-type mission objectives,
+ * configurable enemy wave progression, rewards, and pause/restart flows.
  */
 export class ForgottenDistrictScene extends Phaser.Scene {
   private bridge?: GameBridge;
@@ -26,7 +30,11 @@ export class ForgottenDistrictScene extends Phaser.Scene {
   private cameraController?: CameraController;
   private atmosphere?: AtmosphereSystem;
   private combatSystem?: CombatSystem;
+  private missionManager?: MissionManager;
+  private waveManager?: WaveManager;
+  private interactables?: MissionInteractables;
   private paused = false;
+  private missionEnded = false;
   private unsubscribers: Array<() => void> = [];
 
   constructor() {
@@ -35,8 +43,11 @@ export class ForgottenDistrictScene extends Phaser.Scene {
 
   public create(): void {
     this.paused = false;
+    this.missionEnded = false;
     this.bridge = this.registry.get('bridge') as GameBridge | undefined;
     const settings = this.registry.get('settings') as GameSettings | undefined;
+    const missionId = (this.registry.get('initialMissionId') as string | undefined) ?? DEFAULT_MISSION_ID;
+    const priorXp = (this.registry.get('initialTotalXp') as number | undefined) ?? 0;
 
     const { worldWidth, worldHeight, playerSpawn } = FORGOTTEN_DISTRICT_MAP;
     this.physics.world.setBounds(0, 0, worldWidth, worldHeight);
@@ -54,6 +65,10 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       worldHeight,
     });
     this.atmosphere = new AtmosphereSystem(this, settings?.graphicsQuality ?? 'high');
+
+    this.missionManager = new MissionManager(missionId, priorXp);
+    const missionConfig = this.missionManager.getConfig();
+
     this.combatSystem = new CombatSystem(
       this,
       this.player,
@@ -61,7 +76,43 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       colliders,
       this.bridge,
       settings,
+      {
+        spawnInitialEnemies: false,
+        onEnemyDefeated: () => {
+          this.handleEnemyDefeated();
+        },
+        onPlayerDied: () => {
+          this.handlePlayerDied();
+        },
+      },
     );
+
+    this.interactables = new MissionInteractables(
+      this,
+      missionConfig,
+      this.combatSystem.vfxSystem,
+    );
+
+    this.waveManager = new WaveManager(missionConfig.waves, {
+      onSpawnWave: (wave) => {
+        this.combatSystem?.enemyAISystem.spawnWaveUnits(wave.enemies, wave.waveNumber);
+      },
+      onWaveStarted: (waveNumber, label) => {
+        this.missionManager?.recordWaveStarted(waveNumber, label);
+        this.syncMissionSnapshot();
+      },
+      onWaveCleared: (waveNumber, waveXpBonus) => {
+        const completed = this.missionManager?.recordWaveCleared(waveNumber, waveXpBonus) ?? false;
+        this.syncMissionSnapshot();
+        if (completed) {
+          this.finalizeMissionSuccess();
+        }
+      },
+    });
+
+    this.missionManager.startMission(missionConfig.id, priorXp);
+    this.waveManager.start();
+    this.syncMissionSnapshot();
 
     if (this.bridge) {
       const offPause = this.bridge.on(BRIDGE_EVENT_NAMES.UI_SET_PAUSED, ({ paused }) => {
@@ -74,7 +125,11 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       const offRestart = this.bridge.on(BRIDGE_EVENT_NAMES.UI_RESTART_DISTRICT, () => {
         this.scene.restart();
       });
-      this.unsubscribers.push(offPause, offSettings, offRestart);
+      const offStartMission = this.bridge.on(BRIDGE_EVENT_NAMES.UI_START_MISSION, ({ missionId: nextId }) => {
+        this.registry.set('initialMissionId', nextId);
+        this.scene.restart();
+      });
+      this.unsubscribers.push(offPause, offSettings, offRestart, offStartMission);
     }
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
@@ -98,18 +153,24 @@ export class ForgottenDistrictScene extends Phaser.Scene {
   }
 
   public update(time: number, delta: number): void {
-    if (!this.inputController || !this.player || !this.combatSystem) {
+    if (
+      !this.inputController ||
+      !this.player ||
+      !this.combatSystem ||
+      !this.missionManager ||
+      !this.waveManager
+    ) {
       return;
     }
 
     const isDead = this.combatSystem.playerHealth.isDead();
 
-    if (!isDead && this.inputController.consumePausePressed()) {
+    if (!isDead && !this.missionEnded && this.inputController.consumePausePressed()) {
       this.setPausedState(!this.paused, 'keyboard');
       return;
     }
 
-    if (this.paused || isDead) {
+    if (this.paused || isDead || this.missionEnded) {
       this.player.stop();
       this.combatSystem.update(time, true);
       return;
@@ -125,14 +186,104 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     );
     this.combatSystem.update(time, false);
     this.atmosphere?.update(delta);
+
+    const prevWave = this.waveManager.getSnapshot();
+    this.waveManager.update(delta, false);
+    const nextWave = this.waveManager.getSnapshot();
+    if (
+      prevWave.status !== nextWave.status ||
+      prevWave.intermissionSecondsRemaining !== nextWave.intermissionSecondsRemaining ||
+      prevWave.currentWave !== nextWave.currentWave
+    ) {
+      this.syncMissionSnapshot();
+    }
+
+    const pos = this.player.getPosition();
+    const reached = this.missionManager.updatePlayerPosition(pos.x, pos.y);
+    if (reached.length > 0) {
+      this.interactables?.markZonesReached(reached);
+      this.syncMissionSnapshot();
+      if (this.missionManager.getStatus() === 'completed') {
+        this.finalizeMissionSuccess();
+        return;
+      }
+    }
+
+    this.interactables?.update(delta, pos.x, pos.y, {
+      onCollectItem: (itemId) => {
+        if (this.missionManager?.collectItem(itemId)) {
+          this.syncMissionSnapshot();
+          if (this.missionManager.getStatus() === 'completed') {
+            this.finalizeMissionSuccess();
+          }
+        }
+      },
+      onActivatePoint: (pointId) => {
+        if (this.missionManager?.activatePoint(pointId)) {
+          this.syncMissionSnapshot();
+          if (this.missionManager.getStatus() === 'completed') {
+            this.finalizeMissionSuccess();
+          }
+        }
+      },
+    });
   }
 
   public isPaused(): boolean {
     return this.paused;
   }
 
+  private handleEnemyDefeated(): void {
+    if (!this.missionManager || !this.waveManager || this.missionEnded) {
+      return;
+    }
+    const completedByKill = this.missionManager.recordEnemyEliminated();
+    this.waveManager.recordEnemyDefeated();
+    this.syncMissionSnapshot();
+
+    if (completedByKill || this.missionManager.getStatus() === 'completed') {
+      this.finalizeMissionSuccess();
+    }
+  }
+
+  private handlePlayerDied(): void {
+    if (!this.missionManager || this.missionEnded) {
+      return;
+    }
+    this.missionEnded = true;
+    const failedPayload = this.missionManager.failMission('Neural Integrity Depleted');
+    this.syncMissionSnapshot();
+    if (failedPayload) {
+      this.bridge?.emit(BRIDGE_EVENT_NAMES.GAME_MISSION_FAILED, failedPayload);
+    }
+  }
+
+  private finalizeMissionSuccess(): void {
+    if (!this.missionManager || this.missionEnded) {
+      return;
+    }
+    this.missionEnded = true;
+    this.player?.stop();
+    this.inputController?.resetKeys();
+    this.combatSystem?.projectileSystem.clearAll();
+    this.physics.world.pause();
+
+    const completedPayload = this.missionManager.buildCompletedPayload();
+    this.registry.set('initialTotalXp', completedPayload.totalPlayerXp);
+    this.syncMissionSnapshot();
+    this.bridge?.emit(BRIDGE_EVENT_NAMES.GAME_MISSION_COMPLETED, completedPayload);
+  }
+
+  private syncMissionSnapshot(): void {
+    if (!this.missionManager || !this.waveManager || !this.bridge) {
+      return;
+    }
+    this.missionManager.updateWaveSnapshot(this.waveManager.getSnapshot());
+    this.bridge.emit(BRIDGE_EVENT_NAMES.GAME_MISSION_UPDATED, this.missionManager.getSnapshot());
+  }
+
   private setPausedState(nextPaused: boolean, source: 'keyboard' | 'ui'): void {
-    if (this.combatSystem?.playerHealth.isDead()) {
+    if (this.combatSystem?.playerHealth.isDead() || this.missionEnded) {
       return;
     }
     if (this.paused === nextPaused) {
@@ -163,6 +314,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       unsubscribe();
     }
     this.unsubscribers = [];
+    this.interactables?.destroy();
     this.combatSystem?.destroy();
     this.inputController?.destroy();
     this.cameraController?.destroy();
