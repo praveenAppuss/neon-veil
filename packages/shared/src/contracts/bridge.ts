@@ -1,4 +1,5 @@
 import { BRIDGE_EVENT_NAMES, type SceneKey } from '../constants/game';
+import type { SkillLevelsMap } from '../constants/progression';
 import type {
   CombatHudSnapshot,
   GameBootProgress,
@@ -7,6 +8,7 @@ import type {
   GameSceneState,
   GameSettings,
   GameViewportSize,
+  LevelUpPayload,
   MissionCompletedPayload,
   MissionFailedPayload,
   MissionSnapshot,
@@ -25,12 +27,14 @@ export interface GameToUiEventMap {
   [BRIDGE_EVENT_NAMES.GAME_MISSION_UPDATED]: MissionSnapshot;
   [BRIDGE_EVENT_NAMES.GAME_MISSION_COMPLETED]: MissionCompletedPayload;
   [BRIDGE_EVENT_NAMES.GAME_MISSION_FAILED]: MissionFailedPayload;
+  [BRIDGE_EVENT_NAMES.GAME_LEVEL_UP]: LevelUpPayload;
 }
 
 export interface UiToGameEventMap {
   [BRIDGE_EVENT_NAMES.UI_RESIZE_REQUEST]: GameViewportSize;
   [BRIDGE_EVENT_NAMES.UI_NAVIGATE_SCENE]: { scene: SceneKey };
   [BRIDGE_EVENT_NAMES.UI_APPLY_SETTINGS]: GameSettings;
+  [BRIDGE_EVENT_NAMES.UI_APPLY_SKILLS]: SkillLevelsMap;
   [BRIDGE_EVENT_NAMES.UI_SET_PAUSED]: { paused: boolean };
   [BRIDGE_EVENT_NAMES.UI_RESTART_DISTRICT]: Record<string, never>;
   [BRIDGE_EVENT_NAMES.UI_START_MISSION]: { missionId: string };

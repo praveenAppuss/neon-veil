@@ -1,4 +1,5 @@
 import type { GraphicsQuality, ObjectiveType, SceneKey, WeaponId } from '../constants/game';
+import type { LevelProgressInfo, PlayerAttributes, SkillLevelsMap } from '../constants/progression';
 
 export type GameEngineStatus = 'idle' | 'booting' | 'preloading' | 'ready' | 'error';
 
@@ -109,6 +110,7 @@ export interface MissionSnapshot {
   wave: MissionWaveSnapshot;
   xpEarned: number;
   totalPlayerXp: number;
+  levelProgress: LevelProgressInfo;
   latestNotification: MissionNotificationPayload | null;
 }
 
@@ -119,6 +121,15 @@ export interface MissionCompletedPayload {
   objectivesCompleted: number;
   totalObjectives: number;
   rewards: MissionRewardSummary;
+  totalPlayerXp: number;
+  levelProgress: LevelProgressInfo;
+  rewardClaimId: string;
+}
+
+export interface LevelUpPayload {
+  previousLevel: number;
+  newLevel: number;
+  upgradePointsGained: number;
   totalPlayerXp: number;
 }
 
@@ -135,10 +146,21 @@ export interface MissionFailedPayload {
 export interface PlayerProgressionSnapshot {
   totalXp: number;
   level: number;
+  currentLevelXp: number;
+  xpForNextLevel: number;
+  upgradePoints: number;
+  skillLevels: SkillLevelsMap;
+  attributes: PlayerAttributes;
   completedMissionIds: string[];
   currentMissionId: string;
   missionsCompletedCount: number;
   totalEliminations: number;
+}
+
+export interface AuthUserSummary {
+  id: number;
+  username: string;
+  email: string;
 }
 
 export interface GameSettings {
