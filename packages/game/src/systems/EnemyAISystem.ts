@@ -118,11 +118,17 @@ export class EnemyAISystem {
         continue;
       }
 
+      if (!enemy.alerted) {
+        this.audio.trigger('enemy_alert');
+      }
       enemy.alerted = true;
       const angleToPlayer = Math.atan2(playerY - ey, playerX - ex);
       enemy.setFacingAngle(angleToPlayer);
 
       if (nextState === 'chase') {
+        if (dist <= 320) {
+          this.audio.trigger('enemy_move');
+        }
         this.moveTowards(enemy, playerX, playerY, enemy.config.moveSpeed);
       } else if (nextState === 'retreat') {
         // Cyber Soldier & ranged units back up to maintain attack distance.

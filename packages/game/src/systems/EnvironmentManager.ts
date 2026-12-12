@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BRIDGE_EVENT_NAMES, type EnvironmentId } from '@neon-veil/shared';
 import type { GameBridge } from '../bridge/GameBridge';
+import { audioManager } from './AudioManager';
 import type { CombatVfxSystem } from './CombatVfxSystem';
 import {
   renderEnvironmentWorld,
@@ -72,6 +73,7 @@ export class EnvironmentManager {
       if (isPointInRect(playerX, playerY, hazard.spec)) {
         if (nowMs - hazard.lastTriggeredMs >= hazard.spec.tickIntervalMs) {
           hazard.lastTriggeredMs = nowMs;
+          audioManager.playSfx('alarm_warning', { nowMs });
           onHazardDamage(hazard.spec.damagePerTick, hazard.spec.label);
           this.bridge?.emit(BRIDGE_EVENT_NAMES.GAME_ENVIRONMENT_EVENT, {
             kind: 'hazard_damage',
@@ -98,6 +100,7 @@ export class EnvironmentManager {
           body.enable = false;
         }
         door.colliderBody.destroy();
+        audioManager.playSfx('door_open', { nowMs });
         this.vfx?.spawnHitEffect(cx, cy, 0x10b981, 1.35);
         this.bridge?.emit(BRIDGE_EVENT_NAMES.GAME_ENVIRONMENT_EVENT, {
           kind: 'door_unlocked',

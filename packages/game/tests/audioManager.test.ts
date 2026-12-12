@@ -60,13 +60,37 @@ describe('Stage 10 Centralized AudioManager', () => {
     expect(manager.playSfx('player_step', { nowMs: 1300 })).toBe(true);
 
     combatAudio.trigger('weapon_fire', 'sniper_rail');
+    combatAudio.trigger('weapon_switch', 'shotgun_breacher');
     combatAudio.trigger('hit_confirm');
+    combatAudio.trigger('enemy_alert');
+    combatAudio.trigger('enemy_damage');
+    combatAudio.trigger('enemy_destroyed');
+    combatAudio.trigger('player_damage');
+    combatAudio.trigger('player_heal');
+    combatAudio.trigger('player_level_up');
+    combatAudio.trigger('collect_item');
     combatAudio.trigger('door_open');
     combatAudio.trigger('terminal_activate');
+    combatAudio.trigger('alarm_warning');
 
-    expect(manager.getRecentSfxLog().some((e) => e.cue === 'weapon_fire')).toBe(true);
-    expect(manager.getRecentSfxLog().some((e) => e.cue === 'hit_confirm')).toBe(true);
-    expect(manager.getRecentSfxLog().some((e) => e.cue === 'door_open')).toBe(true);
+    const logCues = new Set(manager.getRecentSfxLog().map((e) => e.cue));
+    for (const expectedCue of [
+      'weapon_fire',
+      'weapon_switch',
+      'hit_confirm',
+      'enemy_alert',
+      'enemy_damage',
+      'enemy_destroyed',
+      'player_damage',
+      'player_heal',
+      'player_level_up',
+      'collect_item',
+      'door_open',
+      'terminal_activate',
+      'alarm_warning',
+    ] as const) {
+      expect(logCues.has(expectedCue)).toBe(true);
+    }
     expect(AUDIO_SFX_IDS.length).toBeGreaterThanOrEqual(20);
 
     manager.destroy();

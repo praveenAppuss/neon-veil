@@ -11,6 +11,7 @@ import type { GameBridge } from '../bridge/GameBridge';
 import { MissionInteractables } from '../entities/MissionInteractables';
 import { PlayerCharacter } from '../entities/PlayerCharacter';
 import { AtmosphereSystem } from '../systems/AtmosphereSystem';
+import { audioManager } from '../systems/AudioManager';
 import { CameraController } from '../systems/CameraController';
 import { CombatSystem } from '../systems/CombatSystem';
 import { EnvironmentManager } from '../systems/EnvironmentManager';
@@ -110,7 +111,18 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     );
     this.environmentManager.setVfxSystem(this.combatSystem.vfxSystem);
 
-    this.cameras.main.fadeIn(260, 4, 7, 15);
+    if (settings) {
+      audioManager.applySettings(settings);
+    }
+    audioManager.startAmbient(envConfig.id);
+    audioManager.transitionMusic('gameplay', 420);
+
+    this.input.once('pointerdown', () => audioManager.unlock());
+    this.input.keyboard?.once('keydown', () => audioManager.unlock());
+
+    if (!settings?.reducedMotion) {
+      this.cameras.main.fadeIn(260, 4, 7, 15);
+    }
 
     this.interactables = new MissionInteractables(
       this,
@@ -121,6 +133,12 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     this.waveManager = new WaveManager(missionConfig.waves, {
       onSpawnWave: (wave) => {
         this.combatSystem?.enemyAISystem.spawnWaveUnits(wave.enemies, wave.waveNumber);
+        const heavyCount = wave.enemies.filter((e) => e.archetype === 'heavy_unit').length;
+        const isBossWave = heavyCount >= 2 || wave.waveNumber === missionConfig.waves.length;
+        if (heavyCount > 0) {
+          this.combatSystem?.audioSystem.trigger('alarm_warning');
+        }
+        audioManager.transitionMusic(isBossWave ? 'boss' : 'combat', 360);
       },
       onWaveStarted: (waveNumber, label) => {
         this.missionManager?.recordWaveStarted(waveNumber, label);
@@ -131,6 +149,8 @@ export class ForgottenDistrictScene extends Phaser.Scene {
         this.syncMissionSnapshot();
         if (completed) {
           this.finalizeMissionSuccess();
+        } else {
+          audioManager.transitionMusic('gameplay', 400);
         }
       },
     });
@@ -222,6 +242,9 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     }
 
     const movement = this.inputController.getMovementVector();
+    if (movement.isMoving) {
+      this.combatSystem.audioSystem.trigger('player_step');
+    }
     this.player.updateMovement(
       movement,
       delta,
@@ -260,6 +283,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     this.interactables?.update(delta, pos.x, pos.y, {
       onCollectItem: (itemId) => {
         if (this.missionManager?.collectItem(itemId)) {
+          this.combatSystem?.audioSystem.trigger('collect_item');
           this.syncMissionSnapshot();
           if (this.missionManager.getStatus() === 'completed') {
             this.finalizeMissionSuccess();
@@ -268,6 +292,8 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       },
       onActivatePoint: (pointId) => {
         if (this.missionManager?.activatePoint(pointId)) {
+          this.combatSystem?.audioSystem.trigger('terminal_activate');
+          this.combatSystem?.vfxSystem.flashScreen(0x10b981, 0.14, 150);
           this.syncMissionSnapshot();
           if (this.missionManager.getStatus() === 'completed') {
             this.finalizeMissionSuccess();
@@ -299,6 +325,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       return;
     }
     this.missionEnded = true;
+    audioManager.transitionMusic('failure', 320);
     const failedPayload = this.missionManager.failMission('Neural Integrity Depleted');
     this.syncMissionSnapshot();
     if (failedPayload) {
@@ -311,6 +338,8 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       return;
     }
     this.missionEnded = true;
+    audioManager.transitionMusic('victory', 320);
+    this.combatSystem?.vfxSystem.flashScreen(0x22d3ee, 0.18, 220);
     this.player?.stop();
     this.inputController?.resetKeys();
     this.combatSystem?.projectileSystem.clearAll();
@@ -329,6 +358,11 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     this.missionManager.updateWaveSnapshot(this.waveManager.getSnapshot());
     const levelUp = this.missionManager.consumeLevelUpEvent();
     if (levelUp) {
+      this.combatSystem?.audioSystem.trigger('player_level_up');
+      const pos = this.player?.getPosition();
+      if (pos) {
+        this.combatSystem?.vfxSystem.spawnLevelUpAura(pos.x, pos.y);
+      }
       this.bridge.emit(BRIDGE_EVENT_NAMES.GAME_LEVEL_UP, levelUp);
     }
     this.bridge.emit(BRIDGE_EVENT_NAMES.GAME_MISSION_UPDATED, this.missionManager.getSnapshot());
@@ -366,6 +400,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       unsubscribe();
     }
     this.unsubscribers = [];
+    audioManager.stopAmbient();
     this.interactables?.destroy();
     this.combatSystem?.destroy();
     this.environmentManager?.destroy();
