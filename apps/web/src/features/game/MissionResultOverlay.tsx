@@ -10,6 +10,7 @@ import {
   Trophy,
 } from 'lucide-react';
 import {
+  BOSS_CATALOG,
   ENVIRONMENT_CATALOG,
   GAME_IDENTITY,
   WEAPON_CATALOG,
@@ -129,6 +130,24 @@ export function MissionResultOverlay({
               </span>
             </div>
           </div>
+
+          {completed.bossDefeatedId && BOSS_CATALOG[completed.bossDefeatedId] ? (
+            <div
+              data-testid="mission-boss-defeat-banner"
+              className="mt-3 flex items-center justify-between gap-2 rounded border border-rose-400/50 bg-rose-950/45 px-4 py-2.5 font-mono text-xs text-rose-100"
+            >
+              <span>
+                <span className="font-bold uppercase tracking-wider text-rose-300">
+                  Boss Neutralized:{' '}
+                </span>
+                {BOSS_CATALOG[completed.bossDefeatedId].name} (
+                {BOSS_CATALOG[completed.bossDefeatedId].codename})
+              </span>
+              <span className="shrink-0 font-bold text-amber-300">
+                +{BOSS_CATALOG[completed.bossDefeatedId].creditsBonus} CR Bounty
+              </span>
+            </div>
+          ) : null}
 
           {unlockedWeaponIds.length > 0 ? (
             <div

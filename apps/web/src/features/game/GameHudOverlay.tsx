@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   CheckCircle2,
   Circle,
   Crosshair,
@@ -6,10 +7,12 @@ import {
   Radar,
   RefreshCw,
   Shield,
+  Skull,
   Sparkles,
   Volume2,
   VolumeX,
   Waves,
+  Zap,
 } from 'lucide-react';
 import {
   GAME_IDENTITY,
@@ -225,6 +228,100 @@ export function GameHudOverlay({
               {environmentEvent.kind === 'hazard_damage'
                 ? `HAZARD: ${environmentEvent.label} (-${environmentEvent.damageApplied ?? 0} HP)`
                 : `SECURITY OVERRIDE: ${environmentEvent.label} OPEN`}
+            </div>
+          ) : null}
+
+          {combatHud.boss ? (
+            <div
+              data-testid="boss-battle-hud"
+              className={`nv-chamfer-panel w-72 border bg-veil-obsidian/90 px-4 py-2.5 backdrop-blur-md transition-all sm:w-96 ${
+                combatHud.boss.defeated
+                  ? 'border-emerald-400/65 shadow-neon-cyan'
+                  : combatHud.boss.vulnerable
+                    ? 'border-amber-400/75 shadow-neon-violet'
+                    : 'border-rose-500/65 shadow-[0_0_24px_rgba(244,63,94,0.28)]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 font-mono text-[10px] uppercase tracking-[0.2em]">
+                <span className="inline-flex items-center gap-1.5 font-bold text-rose-300">
+                  <Skull className="h-3.5 w-3.5 text-rose-400" />
+                  {combatHud.boss.name}
+                </span>
+                <span
+                  data-testid="boss-phase-badge"
+                  className="rounded border border-purple-400/50 bg-purple-950/70 px-1.5 py-0.5 text-[9px] text-purple-200"
+                >
+                  PHASE {combatHud.boss.phase}/3 // {combatHud.boss.phaseLabel}
+                </span>
+              </div>
+
+              <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[10px] text-slate-300">
+                <span className="truncate text-[9px] uppercase tracking-wider text-veil-muted">
+                  {combatHud.boss.codename}
+                </span>
+                <span data-testid="boss-hp-text" className="font-bold text-rose-200">
+                  {combatHud.boss.hp} / {combatHud.boss.maxHp} ({combatHud.boss.hpPercent}%)
+                </span>
+              </div>
+
+              <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-900/95 ring-1 ring-white/10">
+                <div
+                  data-testid="boss-hp-bar"
+                  className={`h-full rounded-full transition-all duration-150 ${
+                    combatHud.boss.defeated
+                      ? 'bg-emerald-400'
+                      : combatHud.boss.vulnerable
+                        ? 'bg-gradient-to-r from-amber-400 via-rose-500 to-purple-500'
+                        : 'bg-gradient-to-r from-rose-600 via-rose-400 to-purple-500'
+                  }`}
+                  style={{ width: `${Math.max(0, Math.min(100, combatHud.boss.hpPercent))}%` }}
+                />
+              </div>
+
+              <div className="mt-1.5 flex items-center justify-between gap-2 font-mono text-[9px]">
+                <div className="flex items-center gap-1">
+                  {[1, 2, 3].map((step) => (
+                    <span
+                      key={step}
+                      className={`h-1.5 w-5 rounded-full transition-colors ${
+                        (combatHud.boss?.phase ?? 1) >= step ? 'bg-rose-400' : 'bg-slate-800'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                {combatHud.boss.defeated ? (
+                  <span className="font-bold uppercase tracking-wider text-emerald-300">
+                    TARGET NEUTRALIZED
+                  </span>
+                ) : combatHud.boss.shieldActive ? (
+                  <span
+                    data-testid="boss-shield-badge"
+                    className="inline-flex items-center gap-1 rounded border border-cyan-400/50 bg-cyan-950/70 px-1.5 py-0.5 text-cyan-200"
+                  >
+                    <Shield className="h-2.5 w-2.5" />
+                    SHIELD ACTIVE (-65% DMG)
+                  </span>
+                ) : combatHud.boss.vulnerable ? (
+                  <span
+                    data-testid="boss-vulnerable-badge"
+                    className="inline-flex items-center gap-1 rounded border border-amber-400/60 bg-amber-950/70 px-1.5 py-0.5 text-amber-200"
+                  >
+                    <Zap className="h-2.5 w-2.5" />
+                    CORE EXPOSED (+35% DMG)
+                  </span>
+                ) : null}
+              </div>
+
+              {combatHud.boss.activeTelegraph && !combatHud.boss.defeated ? (
+                <div
+                  data-testid="boss-telegraph-alert"
+                  className="mt-1.5 flex items-center justify-center gap-1.5 rounded border border-rose-400/60 bg-rose-950/80 px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-rose-200"
+                >
+                  <AlertTriangle className="h-3 w-3 shrink-0 text-amber-300" />
+                  <span>WARNING: {combatHud.boss.activeTelegraph}</span>
+                </div>
+              ) : null}
             </div>
           ) : null}
         </div>
