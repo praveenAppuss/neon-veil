@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import {
   BRIDGE_EVENT_NAMES,
   DISTRICT_METADATA,
+  type BossId,
   type CombatHudSnapshot,
   type GameSettings,
   type SkillLevelsMap,
@@ -9,8 +10,10 @@ import {
   type WeaponUpgradesMap,
 } from '@neon-veil/shared';
 import type { GameBridge } from '../bridge/GameBridge';
+import { BossEntity } from '../entities/BossEntity';
 import { EnemyUnit } from '../entities/EnemyUnit';
 import { PLAYER_MOVE_SPEED, PlayerCharacter } from '../entities/PlayerCharacter';
+import { BossSystem } from './BossSystem';
 import { CombatAudioSystem } from './CombatAudioSystem';
 import { CombatVfxSystem } from './CombatVfxSystem';
 import { DamageSystem } from './DamageSystem';
@@ -34,6 +37,7 @@ export class CombatSystem {
   public readonly weaponSystem: WeaponSystem;
   public readonly projectileSystem: ProjectileSystem;
   public readonly enemyAISystem: EnemyAISystem;
+  public readonly bossSystem: BossSystem;
   public readonly damageSystem: DamageSystem;
   public readonly vfxSystem: CombatVfxSystem;
   public readonly audioSystem: CombatAudioSystem;
@@ -62,6 +66,7 @@ export class CombatSystem {
       initialLoadout?: (WeaponId | null)[];
       initialWeaponUpgrades?: WeaponUpgradesMap;
       onEnemyDefeated?: () => void;
+      onBossDefeated?: (bossId: BossId, xpBonus: number) => void;
       onPlayerDied?: () => void;
     },
   ) {
@@ -100,6 +105,17 @@ export class CombatSystem {
         spawnInitialUnits: options?.spawnInitialEnemies,
         obstacles: options?.obstacles,
         onEnemyDefeated: options?.onEnemyDefeated,
+      },
+    );
+    this.bossSystem = new BossSystem(
+      scene,
+      this.projectileSystem,
+      this.vfxSystem,
+      this.audioSystem,
+      bridge,
+      {
+        onPlayerAreaDamage: (dmg, nowMs) => this.damagePlayer(dmg, nowMs),
+        onBossDefeated: options?.onBossDefeated,
       },
     );
 
@@ -179,6 +195,59 @@ export class CombatSystem {
           this.emitHudSnapshot(this.scene.time.now, true);
         },
       ),
+      scene.physics.add.collider(this.bossSystem.group, worldColliders),
+      scene.physics.add.collider(this.player.container, this.bossSystem.group, (_p, bossObj) => {
+        const boss = (bossObj as Phaser.GameObjects.GameObject).getData('bossRef') as
+          | BossEntity
+          | undefined;
+        if (boss) {
+          this.damagePlayer(boss.spec.contactDamage, scene.time.now);
+        }
+      }),
+      scene.physics.add.overlap(
+        this.projectileSystem.group,
+        this.bossSystem.group,
+        (projObj, bossObj) => {
+          const proj = (projObj as Phaser.GameObjects.GameObject).getData('projectileRef') as
+            | PooledProjectile
+            | undefined;
+          const boss = (bossObj as Phaser.GameObjects.GameObject).getData('bossRef') as
+            | BossEntity
+            | undefined;
+          if (!proj || !proj.active || proj.owner !== 'player' || !boss) {
+            return;
+          }
+
+          const rolled = this.playerStats.rollOutgoingPlayerDamage(
+            proj.damage,
+            Math.random,
+            proj.critMultiplier,
+          );
+          const armorAdjusted = this.damageSystem.calculateDamage(
+            rolled.damage,
+            boss.spec.id,
+            proj.weaponId,
+          );
+          const hitResult = this.bossSystem.handleBossHit(boss, armorAdjusted, this.scene.time.now);
+          this.projectileSystem.recycle(proj);
+          if (hitResult.applied) {
+            this.vfxSystem.spawnHitEffect(
+              proj.sprite.x,
+              proj.sprite.y,
+              rolled.isCritical ? 0xfbbf24 : proj.color,
+              rolled.isCritical ? 1.65 : 1.15,
+            );
+            this.vfxSystem.spawnDamagePopup(
+              boss.container.x,
+              boss.container.y - 34,
+              hitResult.finalDamage,
+              rolled.isCritical,
+            );
+            this.audioSystem.trigger('hit_confirm');
+          }
+          this.emitHudSnapshot(this.scene.time.now, true);
+        },
+      ),
       scene.physics.add.overlap(
         this.projectileSystem.group,
         this.player.container,
@@ -231,12 +300,18 @@ export class CombatSystem {
     this.damagePlayer(amount, nowMs);
   }
 
+  public spawnBoss(bossId: BossId, x: number, y: number): void {
+    this.bossSystem.spawnBoss(bossId, x, y, this.scene.time.now);
+    this.emitHudSnapshot(this.scene.time.now, true);
+  }
+
   public update(nowMs: number, paused: boolean): void {
     const isDead = this.playerHealth.isDead();
     const blocked = paused || isDead;
 
     const pos = this.player.getPosition();
     this.enemyAISystem.update(nowMs, pos.x, pos.y, blocked);
+    this.bossSystem.update(nowMs, pos.x, pos.y, blocked);
 
     if (blocked) {
       return;
@@ -329,6 +404,7 @@ export class CombatSystem {
       health: this.playerHealth.getSnapshot(nowMs),
       weapon: this.weaponSystem.getSnapshot(nowMs),
       enemies: this.enemyAISystem.getSummary(pos.x, pos.y),
+      boss: this.bossSystem.getHudSnapshot(),
     };
   }
 
@@ -337,6 +413,7 @@ export class CombatSystem {
       col.destroy();
     }
     this.colliders.length = 0;
+    this.bossSystem.destroy();
     this.projectileSystem.destroy();
     this.enemyAISystem.destroy();
     this.audioSystem.clear();

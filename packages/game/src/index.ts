@@ -11,6 +11,7 @@ export { MainMenuScene } from './scenes/MainMenuScene';
 export { ForgottenDistrictScene } from './scenes/ForgottenDistrictScene';
 export { PlayerCharacter, PLAYER_MOVE_SPEED } from './entities/PlayerCharacter';
 export { EnemyUnit } from './entities/EnemyUnit';
+export { BossEntity } from './entities/BossEntity';
 export {
   InputController,
   computeNormalizedMovementVector,
@@ -25,6 +26,16 @@ export { HealthSystem, type HealthSystemConfig } from './systems/HealthSystem';
 export { DamageSystem, type CombatTargetKind } from './systems/DamageSystem';
 export { ProjectileSystem } from './systems/ProjectileSystem';
 export { EnemyAISystem } from './systems/EnemyAISystem';
+export { BossSystem, getBossXpBonus } from './systems/BossSystem';
+export {
+  BossStateTracker,
+  computeBossIncomingDamage,
+  computeRadialPatternAngles,
+  selectBossAbility,
+  type BossAbilityKind,
+  type BossDamageOutcome,
+  type BossShieldState,
+} from './systems/bossLogic';
 export { CombatVfxSystem } from './systems/CombatVfxSystem';
 export { AudioManager, audioManager, type SfxEventRecord } from './systems/AudioManager';
 export {
@@ -60,6 +71,7 @@ export {
   hasLineOfSight,
   segmentIntersectsRect,
   selectEnemyBehavior,
+  computeObstacleSteeredDirection,
   type EnemyBehaviorState,
 } from './world/lineOfSight';
 export {

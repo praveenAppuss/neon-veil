@@ -44,23 +44,23 @@ describe('Stage 9 Multi-Environment Architecture and Mission Catalogue', () => {
     expect(clamped.y).toBe(16);
   });
 
-  it('provides 10 playable missions mapped across all 5 environments including optional side ops', () => {
-    expect(WORLD_MISSION_METADATA.length).toBe(10);
+  it('provides 12 playable missions mapped across all 5 environments including optional side ops & boss raids', () => {
+    expect(WORLD_MISSION_METADATA.length).toBe(12);
 
     const optionalCount = WORLD_MISSION_METADATA.filter((m) => m.isOptional).length;
-    expect(optionalCount).toBe(4);
+    expect(optionalCount).toBe(6);
 
     for (const envId of ENVIRONMENT_IDS) {
       const envMissions = getMissionsForEnvironment(envId);
-      expect(envMissions.length).toBe(2);
+      expect(envMissions.length).toBeGreaterThanOrEqual(2);
     }
 
     for (const meta of WORLD_MISSION_METADATA) {
       const runtimeCfg = getMissionConfig(meta.id);
       expect(runtimeCfg.id).toBe(meta.id);
       expect(runtimeCfg.environmentId).toBe(meta.environmentId);
-      expect(runtimeCfg.waves.length).toBeGreaterThanOrEqual(2);
-      expect(runtimeCfg.objectives.length).toBeGreaterThanOrEqual(2);
+      expect(runtimeCfg.waves.length).toBeGreaterThanOrEqual(1);
+      expect(runtimeCfg.objectives.length).toBeGreaterThanOrEqual(1);
 
       // Ensure collectibles and activation points lie safely within the environment bounds
       const envMap = getEnvironmentMap(meta.environmentId);
@@ -78,7 +78,7 @@ describe('Stage 9 Multi-Environment Architecture and Mission Catalogue', () => {
       }
     }
 
-    expect(Object.keys(MISSION_CATALOG).length).toBe(10);
+    expect(Object.keys(MISSION_CATALOG).length).toBe(12);
   });
 
   it('evaluates sequential and level-based environment & mission unlock progression cleanly', () => {

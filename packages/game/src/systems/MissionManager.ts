@@ -1,5 +1,6 @@
 import {
   computeLevelProgress,
+  type BossId,
   type LevelUpPayload,
   type MissionCompletedPayload,
   type MissionFailedPayload,
@@ -39,6 +40,8 @@ export class MissionManager {
   };
   private enemiesEliminated = 0;
   private waveBonusXp = 0;
+  private bossBonusXp = 0;
+  private bossDefeatedId: BossId | null = null;
   private priorPlayerXp = 0;
   private lastKnownLevel = 1;
   private pendingLevelUp: LevelUpPayload | null = null;
@@ -206,11 +209,12 @@ export class MissionManager {
   public computeRewardSummary(): MissionRewardSummary {
     const eliminationXp = this.enemiesEliminated * this.config.xpPerElimination;
     const baseMissionXp = this.status === 'completed' ? this.config.baseMissionXp : 0;
-    const totalXpEarned = baseMissionXp + eliminationXp + this.waveBonusXp;
+    const combinedBonusXp = this.waveBonusXp + this.bossBonusXp;
+    const totalXpEarned = baseMissionXp + eliminationXp + combinedBonusXp;
     return {
       baseMissionXp,
       eliminationXp,
-      waveBonusXp: this.waveBonusXp,
+      waveBonusXp: combinedBonusXp,
       totalXpEarned,
       enemiesEliminated: this.enemiesEliminated,
     };
@@ -230,6 +234,7 @@ export class MissionManager {
       totalPlayerXp,
       levelProgress: computeLevelProgress(totalPlayerXp),
       rewardClaimId: `${this.config.id}-${Date.now()}-${this.claimSeq}`,
+      bossDefeatedId: this.bossDefeatedId ?? undefined,
     };
   }
 
@@ -260,6 +265,8 @@ export class MissionManager {
     this.reachedZoneIds.clear();
     this.enemiesEliminated = 0;
     this.waveBonusXp = 0;
+    this.bossBonusXp = 0;
+    this.bossDefeatedId = null;
     this.lastKnownLevel = computeLevelProgress(this.priorPlayerXp).level;
     this.pendingLevelUp = null;
     this.latestNotification = null;
@@ -346,8 +353,20 @@ export class MissionManager {
     return false;
   }
 
+  public recordBossDefeated(bossId: BossId, xpBonus: number): boolean {
+    if (this.status !== 'active' || this.bossDefeatedId === bossId) {
+      return false;
+    }
+    this.bossDefeatedId = bossId;
+    this.bossBonusXp += Math.max(0, xpBonus);
+    this.incrementObjectiveType('defeat_boss', 1);
+    const completed = this.evaluateCompletion();
+    this.checkForLevelUp();
+    return completed;
+  }
+
   private calculatePartialXp(): number {
-    return this.enemiesEliminated * this.config.xpPerElimination + this.waveBonusXp;
+    return this.enemiesEliminated * this.config.xpPerElimination + this.waveBonusXp + this.bossBonusXp;
   }
 
   private pushNotification(
