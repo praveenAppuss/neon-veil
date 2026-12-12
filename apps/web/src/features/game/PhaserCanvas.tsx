@@ -1,5 +1,10 @@
 import { useEffect, useRef } from 'react';
-import { BRIDGE_EVENT_NAMES, SCENE_KEYS, type SceneKey } from '@neon-veil/shared';
+import {
+  BRIDGE_EVENT_NAMES,
+  SCENE_KEYS,
+  type MissionCompletedPayload,
+  type SceneKey,
+} from '@neon-veil/shared';
 import { createNeonVeilGame, GameBridge, type NeonVeilGameInstance } from '@neon-veil/game';
 import { ErrorState } from '../../components/feedback/ErrorState';
 import { LoadingState } from '../../components/feedback/LoadingState';
@@ -7,32 +12,48 @@ import { useAppDispatch, useAppSelector } from '../../hooks/storeHooks';
 import {
   resetEngineState,
   setActiveScene,
+  setCombatHud,
   setDistrictInfo,
   setEngineBooting,
   setEngineError,
   setEngineReady,
+  setMissionCompleted,
+  setMissionFailed,
+  setMissionSnapshot,
   setPaused,
+  setPlayerDied,
   setPreloadProgress,
 } from './gameShellSlice';
 
 interface PhaserCanvasProps {
   initialScene?: SceneKey;
+  initialMissionId?: string;
+  initialTotalXp?: number;
   fullBleed?: boolean;
   onBridgeReady?: (bridge: GameBridge | null) => void;
+  onMissionCompleted?: (payload: MissionCompletedPayload) => void;
 }
 
 /**
  * React wrapper that mounts and manages the Phaser 3 canvas container,
- * synchronizing lifecycle, pause state, and district events through GameBridge.
+ * synchronizing lifecycle, pause state, combat HUD, and mission events via GameBridge.
  */
 export function PhaserCanvas({
   initialScene = SCENE_KEYS.MAIN_MENU,
+  initialMissionId,
+  initialTotalXp,
   fullBleed = false,
   onBridgeReady,
+  onMissionCompleted,
 }: PhaserCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const bridgeRef = useRef<GameBridge | null>(null);
   const initialSettingsRef = useRef(useAppSelector((state) => state.settings));
+  const initialMissionIdRef = useRef(initialMissionId);
+  const initialTotalXpRef = useRef(initialTotalXp);
+  const onMissionCompletedRef = useRef(onMissionCompleted);
+  onMissionCompletedRef.current = onMissionCompleted;
+
   const dispatch = useAppDispatch();
   const { engineStatus, activeScene, preloadProgress, lastError } = useAppSelector(
     (state) => state.gameShell,
@@ -71,6 +92,22 @@ export function PhaserCanvas({
     const offDistrict = bridge.on(BRIDGE_EVENT_NAMES.GAME_DISTRICT_ENTERED, (info) => {
       dispatch(setDistrictInfo(info));
     });
+    const offCombatHud = bridge.on(BRIDGE_EVENT_NAMES.GAME_COMBAT_HUD_UPDATED, (snapshot) => {
+      dispatch(setCombatHud(snapshot));
+    });
+    const offPlayerDied = bridge.on(BRIDGE_EVENT_NAMES.GAME_PLAYER_DIED, (payload) => {
+      dispatch(setPlayerDied(payload));
+    });
+    const offMissionUpdated = bridge.on(BRIDGE_EVENT_NAMES.GAME_MISSION_UPDATED, (snapshot) => {
+      dispatch(setMissionSnapshot(snapshot));
+    });
+    const offMissionCompleted = bridge.on(BRIDGE_EVENT_NAMES.GAME_MISSION_COMPLETED, (payload) => {
+      dispatch(setMissionCompleted(payload));
+      onMissionCompletedRef.current?.(payload);
+    });
+    const offMissionFailed = bridge.on(BRIDGE_EVENT_NAMES.GAME_MISSION_FAILED, (payload) => {
+      dispatch(setMissionFailed(payload));
+    });
 
     try {
       instance = createNeonVeilGame({
@@ -78,6 +115,8 @@ export function PhaserCanvas({
         bridge,
         initialScene,
         initialSettings: initialSettingsRef.current,
+        initialMissionId: initialMissionIdRef.current,
+        initialTotalXp: initialTotalXpRef.current,
       });
 
       if (typeof ResizeObserver !== 'undefined') {
@@ -104,6 +143,11 @@ export function PhaserCanvas({
       offError();
       offPause();
       offDistrict();
+      offCombatHud();
+      offPlayerDied();
+      offMissionUpdated();
+      offMissionCompleted();
+      offMissionFailed();
       resizeObserver?.disconnect();
       instance?.destroy();
       bridgeRef.current = null;
@@ -147,7 +191,7 @@ export function PhaserCanvas({
       {!fullBleed ? (
         <div className="flex flex-wrap items-center justify-between gap-2 px-1 font-mono text-xs text-veil-muted">
           <span>Active Scene: {activeScene}</span>
-          <span>Stage 4 Engine Shell — {activeScene}</span>
+          <span>Stage 6 Engine Shell — {activeScene}</span>
         </div>
       ) : null}
     </div>

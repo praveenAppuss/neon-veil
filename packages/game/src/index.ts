@@ -10,6 +10,7 @@ export { PreloaderScene } from './scenes/PreloaderScene';
 export { MainMenuScene } from './scenes/MainMenuScene';
 export { ForgottenDistrictScene } from './scenes/ForgottenDistrictScene';
 export { PlayerCharacter, PLAYER_MOVE_SPEED } from './entities/PlayerCharacter';
+export { EnemyUnit } from './entities/EnemyUnit';
 export {
   InputController,
   computeNormalizedMovementVector,
@@ -17,6 +18,37 @@ export {
 } from './systems/InputController';
 export { CameraController, type CameraBoundsConfig } from './systems/CameraController';
 export { AtmosphereSystem } from './systems/AtmosphereSystem';
+export { CombatSystem } from './systems/CombatSystem';
+export { WeaponSystem } from './systems/WeaponSystem';
+export { HealthSystem, type HealthSystemConfig } from './systems/HealthSystem';
+export { DamageSystem, type CombatTargetKind } from './systems/DamageSystem';
+export { ProjectileSystem } from './systems/ProjectileSystem';
+export { EnemyAISystem } from './systems/EnemyAISystem';
+export { CombatVfxSystem } from './systems/CombatVfxSystem';
+export { CombatAudioSystem, type CombatAudioCue } from './systems/CombatAudioSystem';
+export { MissionManager, computeLevelFromXp } from './systems/MissionManager';
+export { WaveManager, type WaveManagerCallbacks } from './systems/WaveManager';
+export { MissionInteractables } from './entities/MissionInteractables';
+export {
+  MISSION_CATALOG,
+  getMissionConfig,
+  type MissionConfig,
+  type MissionWaveConfig,
+  type MissionObjectiveConfig,
+} from './config/missions';
+export { WEAPON_CONFIGS, WEAPON_SLOT_MAP, type WeaponConfig } from './config/weapons';
+export {
+  ENEMY_ARCHETYPES,
+  FORGOTTEN_DISTRICT_ENEMY_SPAWNS,
+  type EnemyArchetypeConfig,
+  type EnemyArchetypeId,
+} from './config/enemies';
+export {
+  hasLineOfSight,
+  segmentIntersectsRect,
+  selectEnemyBehavior,
+  type EnemyBehaviorState,
+} from './world/lineOfSight';
 export {
   FORGOTTEN_DISTRICT_MAP,
   getDistrictColliders,

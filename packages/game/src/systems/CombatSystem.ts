@@ -1,0 +1,305 @@
+import Phaser from 'phaser';
+import {
+  BRIDGE_EVENT_NAMES,
+  DISTRICT_METADATA,
+  type CombatHudSnapshot,
+  type GameSettings,
+} from '@neon-veil/shared';
+import type { GameBridge } from '../bridge/GameBridge';
+import { EnemyUnit } from '../entities/EnemyUnit';
+import { PlayerCharacter } from '../entities/PlayerCharacter';
+import { CombatAudioSystem } from './CombatAudioSystem';
+import { CombatVfxSystem } from './CombatVfxSystem';
+import { DamageSystem } from './DamageSystem';
+import { EnemyAISystem } from './EnemyAISystem';
+import { HealthSystem } from './HealthSystem';
+import type { InputController } from './InputController';
+import { ProjectileSystem, type PooledProjectile } from './ProjectileSystem';
+import { WeaponSystem } from './WeaponSystem';
+
+const HUD_SYNC_INTERVAL_MS = 100;
+
+/**
+ * Orchestrates player aiming, shooting, weapon switching/reloading,
+ * projectile collisions, enemy AI, player health/death, and HUD sync.
+ */
+export class CombatSystem {
+  public readonly playerHealth: HealthSystem;
+  public readonly weaponSystem: WeaponSystem;
+  public readonly projectileSystem: ProjectileSystem;
+  public readonly enemyAISystem: EnemyAISystem;
+  public readonly damageSystem: DamageSystem;
+  public readonly vfxSystem: CombatVfxSystem;
+  public readonly audioSystem: CombatAudioSystem;
+
+  private readonly scene: Phaser.Scene;
+  private readonly player: PlayerCharacter;
+  private readonly input: InputController;
+  private readonly bridge?: GameBridge;
+
+  private lastHudSyncMs = -Infinity;
+  private deathEmitted = false;
+  private readonly onPlayerDied?: () => void;
+  private readonly colliders: Phaser.Physics.Arcade.Collider[] = [];
+
+  constructor(
+    scene: Phaser.Scene,
+    player: PlayerCharacter,
+    input: InputController,
+    worldColliders: Phaser.Physics.Arcade.StaticGroup,
+    bridge?: GameBridge,
+    settings?: GameSettings,
+    options?: {
+      spawnInitialEnemies?: boolean;
+      onEnemyDefeated?: () => void;
+      onPlayerDied?: () => void;
+    },
+  ) {
+    this.scene = scene;
+    this.player = player;
+    this.input = input;
+    this.bridge = bridge;
+    this.onPlayerDied = options?.onPlayerDied;
+
+    this.playerHealth = new HealthSystem({ maxHp: 100, invulnerabilityDurationMs: 900 });
+    this.weaponSystem = new WeaponSystem();
+    this.damageSystem = new DamageSystem();
+    this.vfxSystem = new CombatVfxSystem(scene);
+    this.audioSystem = new CombatAudioSystem();
+    if (settings) {
+      this.audioSystem.setVolumes(settings.masterVolume, settings.sfxVolume);
+    }
+
+    this.projectileSystem = new ProjectileSystem(scene);
+    this.enemyAISystem = new EnemyAISystem(
+      scene,
+      this.projectileSystem,
+      this.vfxSystem,
+      this.audioSystem,
+      {
+        spawnInitialUnits: options?.spawnInitialEnemies,
+        onEnemyDefeated: options?.onEnemyDefeated,
+      },
+    );
+
+    this.player.setWeaponColor(this.weaponSystem.getActiveConfig().projectileColor);
+
+    // Wire physics collisions & overlaps cleanly
+    this.colliders.push(
+      scene.physics.add.collider(this.enemyAISystem.group, worldColliders),
+      scene.physics.add.collider(this.player.container, this.enemyAISystem.group, (_p, enemyObj) => {
+        const enemy = (enemyObj as Phaser.GameObjects.GameObject).getData('enemyRef') as
+          | EnemyUnit
+          | undefined;
+        if (enemy) {
+          this.damagePlayer(enemy.config.contactDamage, scene.time.now);
+        }
+      }),
+      scene.physics.add.collider(this.projectileSystem.group, worldColliders, (projObj) => {
+        const proj = (projObj as Phaser.GameObjects.GameObject).getData('projectileRef') as
+          | PooledProjectile
+          | undefined;
+        if (proj && proj.active) {
+          this.vfxSystem.spawnHitEffect(proj.sprite.x, proj.sprite.y, proj.color, 0.75);
+          this.projectileSystem.recycle(proj);
+        }
+      }),
+      scene.physics.add.overlap(
+        this.projectileSystem.group,
+        this.enemyAISystem.group,
+        (projObj, enemyObj) => {
+          const proj = (projObj as Phaser.GameObjects.GameObject).getData('projectileRef') as
+            | PooledProjectile
+            | undefined;
+          const enemy = (enemyObj as Phaser.GameObjects.GameObject).getData('enemyRef') as
+            | EnemyUnit
+            | undefined;
+          if (!proj || !proj.active || proj.owner !== 'player' || !enemy) {
+            return;
+          }
+
+          const finalDamage = this.damageSystem.calculateDamage(
+            proj.damage,
+            enemy.config.id,
+            proj.weaponId,
+          );
+          const kb = this.damageSystem.computeKnockback(
+            proj.originX,
+            proj.originY,
+            enemy.container.x,
+            enemy.container.y,
+            proj.weaponId === 'energy_weapon' ? 140 : 65,
+          );
+
+          this.vfxSystem.spawnHitEffect(
+            proj.sprite.x,
+            proj.sprite.y,
+            proj.color,
+            proj.weaponId === 'energy_weapon' ? 1.4 : 0.9,
+          );
+          this.projectileSystem.recycle(proj);
+          this.enemyAISystem.handleEnemyHit(enemy, finalDamage, kb.vx, kb.vy, this.scene.time.now);
+          this.emitHudSnapshot(this.scene.time.now, true);
+        },
+      ),
+      scene.physics.add.overlap(
+        this.projectileSystem.group,
+        this.player.container,
+        (projObj) => {
+          const proj = (projObj as Phaser.GameObjects.GameObject).getData('projectileRef') as
+            | PooledProjectile
+            | undefined;
+          if (!proj || !proj.active || proj.owner !== 'enemy') {
+            return;
+          }
+
+          const finalDamage = this.damageSystem.calculateDamage(proj.damage, 'player');
+          this.vfxSystem.spawnHitEffect(proj.sprite.x, proj.sprite.y, proj.color, 0.95);
+          this.projectileSystem.recycle(proj);
+          this.damagePlayer(finalDamage, this.scene.time.now);
+        },
+      ),
+    );
+
+    this.emitHudSnapshot(0, true);
+  }
+
+  public applySettings(settings: GameSettings): void {
+    this.audioSystem.setVolumes(settings.masterVolume, settings.sfxVolume);
+  }
+
+  public update(nowMs: number, paused: boolean): void {
+    const isDead = this.playerHealth.isDead();
+    const blocked = paused || isDead;
+
+    const pos = this.player.getPosition();
+    this.enemyAISystem.update(nowMs, pos.x, pos.y, blocked);
+
+    if (blocked) {
+      return;
+    }
+
+    // Aim player toward pointer in world coordinates
+    const aimPoint = this.input.getAimWorldPoint();
+    const aimAngle = this.player.setAimTarget(aimPoint.x, aimPoint.y);
+
+    // Handle weapon switching (1 / 2 / 3)
+    const switchTarget = this.input.consumeWeaponSwitch();
+    if (switchTarget && this.weaponSystem.switchWeapon(switchTarget)) {
+      this.player.setWeaponColor(this.weaponSystem.getActiveConfig().projectileColor);
+      this.emitHudSnapshot(nowMs, true);
+    }
+
+    // Handle reload (R)
+    if (this.input.consumeReloadPressed()) {
+      if (this.weaponSystem.startReload(nowMs)) {
+        this.audioSystem.trigger('weapon_reload', this.weaponSystem.getActiveWeaponId());
+        this.emitHudSnapshot(nowMs, true);
+      }
+    }
+
+    // Update active reload timer
+    if (this.weaponSystem.update(nowMs)) {
+      this.emitHudSnapshot(nowMs, true);
+    }
+
+    // Handle firing
+    const activeWeapon = this.weaponSystem.getActiveConfig();
+    if (this.input.isFiringRequested(activeWeapon.automatic)) {
+      const fireResult = this.weaponSystem.tryFire(nowMs);
+      if (fireResult.fired) {
+        const cfg = fireResult.config;
+        const muzzle = this.player.getMuzzleWorldPosition();
+        const spreadOffset = (Math.random() - 0.5) * cfg.spreadRad;
+        const shotAngle = aimAngle + spreadOffset;
+
+        this.projectileSystem.spawn({
+          owner: 'player',
+          x: muzzle.x,
+          y: muzzle.y,
+          angleRad: shotAngle,
+          speed: cfg.projectileSpeed,
+          damage: cfg.damage,
+          radius: cfg.projectileRadius,
+          maxRangePx: cfg.projectileRangePx,
+          color: cfg.projectileColor,
+          trailColor: cfg.trailColor,
+          weaponId: cfg.id,
+        });
+
+        this.vfxSystem.spawnMuzzleFlash(
+          muzzle.x,
+          muzzle.y,
+          shotAngle,
+          cfg.muzzleColor,
+          cfg.id === 'energy_weapon' ? 12 : 8,
+        );
+        this.vfxSystem.shakeCamera(cfg.id === 'energy_weapon' ? 0.004 : 0.0018, 65);
+        this.audioSystem.trigger('weapon_fire', cfg.id);
+        this.emitHudSnapshot(nowMs, true);
+      } else if (fireResult.triggeredAutoReload) {
+        this.audioSystem.trigger('weapon_reload', this.weaponSystem.getActiveWeaponId());
+        this.emitHudSnapshot(nowMs, true);
+      }
+    }
+
+    this.projectileSystem.update();
+    this.emitHudSnapshot(nowMs, false);
+  }
+
+  public getHudSnapshot(nowMs: number): CombatHudSnapshot {
+    const pos = this.player.getPosition();
+    return {
+      health: this.playerHealth.getSnapshot(nowMs),
+      weapon: this.weaponSystem.getSnapshot(nowMs),
+      enemies: this.enemyAISystem.getSummary(pos.x, pos.y),
+    };
+  }
+
+  public destroy(): void {
+    for (const col of this.colliders) {
+      col.destroy();
+    }
+    this.colliders.length = 0;
+    this.projectileSystem.destroy();
+    this.enemyAISystem.destroy();
+    this.audioSystem.clear();
+  }
+
+  private damagePlayer(amount: number, nowMs: number): void {
+    const result = this.playerHealth.takeDamage(amount, nowMs);
+    if (!result.applied) {
+      return;
+    }
+
+    this.player.triggerDamageFeedback(nowMs);
+    this.audioSystem.trigger('player_damage');
+    this.vfxSystem.shakeCamera(0.007, 160);
+    this.emitHudSnapshot(nowMs, true);
+
+    if (result.died && !this.deathEmitted) {
+      this.deathEmitted = true;
+      this.player.stop();
+      this.input.resetKeys();
+      this.projectileSystem.clearAll();
+      const pos = this.player.getPosition();
+      const summary = this.enemyAISystem.getSummary(pos.x, pos.y);
+      this.bridge?.emit(BRIDGE_EVENT_NAMES.GAME_PLAYER_DIED, {
+        districtName: DISTRICT_METADATA.FORGOTTEN_DISTRICT.name,
+        enemiesDefeated: summary.defeatedCount,
+      });
+      this.onPlayerDied?.();
+    }
+  }
+
+  private emitHudSnapshot(nowMs: number, force: boolean): void {
+    if (!this.bridge) {
+      return;
+    }
+    if (!force && nowMs - this.lastHudSyncMs < HUD_SYNC_INTERVAL_MS) {
+      return;
+    }
+    this.lastHudSyncMs = nowMs;
+    this.bridge.emit(BRIDGE_EVENT_NAMES.GAME_COMBAT_HUD_UPDATED, this.getHudSnapshot(nowMs));
+  }
+}

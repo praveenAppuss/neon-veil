@@ -1,92 +1,278 @@
-import { Pause, Shield } from 'lucide-react';
-import { GAME_IDENTITY } from '@neon-veil/shared';
+import {
+  CheckCircle2,
+  Circle,
+  Crosshair,
+  Pause,
+  Radar,
+  RefreshCw,
+  Shield,
+  Sparkles,
+  Waves,
+} from 'lucide-react';
+import {
+  GAME_IDENTITY,
+  type CombatHudSnapshot,
+  type MissionSnapshot,
+} from '@neon-veil/shared';
 
 interface GameHudOverlayProps {
   districtName: string;
   sectorLabel: string;
+  combatHud: CombatHudSnapshot;
+  mission: MissionSnapshot | null;
+  playerLevel: number;
+  savedTotalXp: number;
   isPaused: boolean;
+  isEnded: boolean;
   onPauseClick: () => void;
 }
 
+const NOTIF_TONE_CLASSES: Record<'cyan' | 'violet' | 'emerald' | 'crimson', string> = {
+  cyan: 'border-cyan-400/50 bg-cyan-950/70 text-cyan-200',
+  violet: 'border-purple-400/50 bg-purple-950/70 text-purple-200',
+  emerald: 'border-emerald-400/55 bg-emerald-950/75 text-emerald-200',
+  crimson: 'border-rose-500/55 bg-rose-950/75 text-rose-200',
+};
+
 /**
- * Minimal cyberpunk in-game HUD showing game identity, current district,
- * prototype integrity placeholder, keyboard hints, and pause button.
+ * Cyberpunk combat & mission HUD showing health, weapon/ammo, waves,
+ * live mission objectives, player XP, mission notifications, and hints.
  */
 export function GameHudOverlay({
   districtName,
   sectorLabel,
+  combatHud,
+  mission,
+  playerLevel,
+  savedTotalXp,
   isPaused,
+  isEnded,
   onPauseClick,
 }: GameHudOverlayProps) {
-  return (
-    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-4 sm:p-6">
-      {/* Top HUD Row */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="nv-chamfer-panel border border-cyan-400/30 bg-veil-charcoal/80 px-4 py-3 backdrop-blur-md">
-          <div className="flex items-center gap-2 font-mono text-[10px] uppercase tracking-[0.24em] text-veil-cyan">
-            <span>{GAME_IDENTITY.shortTitle}</span>
-            <span className="text-slate-600">//</span>
-            <span className="text-purple-300">{sectorLabel}</span>
-          </div>
-          <h2 className="mt-0.5 font-display text-lg font-bold uppercase tracking-[0.14em] text-white sm:text-xl">
-            {districtName}
-          </h2>
+  const { health, weapon, enemies } = combatHud;
+  const hpPercent = Math.max(0, Math.min(100, (health.hp / Math.max(1, health.maxHp)) * 100));
+  const lowHealth = hpPercent <= 30;
+  const effectiveXp = mission ? mission.totalPlayerXp : savedTotalXp;
 
-          {/* Prototype Health Placeholder */}
-          <div className="mt-2.5 space-y-1">
-            <div className="flex items-center justify-between gap-4 font-mono text-[10px] uppercase tracking-wider">
-              <span className="inline-flex items-center gap-1 text-slate-300">
-                <Shield className="h-3 w-3 text-veil-cyan" />
-                Integrity (Prototype)
+  return (
+    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-4 sm:p-5">
+      {/* Top Row: Integrity + Mission Objectives | Notification | Wave + Threats + Pause */}
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        {/* Left Column: District, Health, XP & Active Objectives */}
+        <div className="flex max-w-xs flex-col gap-2.5 sm:max-w-sm">
+          <div
+            className={`nv-chamfer-panel border bg-veil-charcoal/85 px-4 py-3 backdrop-blur-md transition-colors ${
+              health.isInvulnerable || lowHealth ? 'border-rose-500/60' : 'border-cyan-400/30'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-3 font-mono text-[10px] uppercase tracking-[0.2em]">
+              <span className="text-veil-cyan">{GAME_IDENTITY.shortTitle}</span>
+              <span data-testid="hud-player-xp" className="inline-flex items-center gap-1 text-purple-300">
+                <Sparkles className="h-3 w-3" />
+                LVL {playerLevel} // {effectiveXp} XP
               </span>
-              <span className="text-cyan-200">100 / 100</span>
             </div>
-            <div className="h-1.5 w-48 overflow-hidden rounded-full bg-slate-800/90 sm:w-56">
-              <div className="h-full w-full rounded-full bg-gradient-to-r from-cyan-400 to-purple-400" />
+            <h2 className="mt-0.5 font-display text-base font-bold uppercase tracking-[0.14em] text-white sm:text-lg">
+              {districtName}
+            </h2>
+            <p className="font-mono text-[10px] uppercase tracking-wider text-veil-muted">
+              {sectorLabel}
+            </p>
+
+            {/* Player Health Bar */}
+            <div className="mt-2.5 space-y-1">
+              <div className="flex items-center justify-between gap-4 font-mono text-[10px] uppercase tracking-wider">
+                <span className="inline-flex items-center gap-1 text-slate-200">
+                  <Shield className={`h-3 w-3 ${lowHealth ? 'text-rose-400' : 'text-veil-cyan'}`} />
+                  Integrity
+                </span>
+                <span
+                  data-testid="hud-health-value"
+                  className={lowHealth ? 'text-rose-300' : 'text-cyan-200'}
+                >
+                  {health.hp} / {health.maxHp}
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800/95">
+                <div
+                  data-testid="hud-health-bar"
+                  className={`h-full rounded-full transition-all duration-150 ${
+                    lowHealth
+                      ? 'bg-gradient-to-r from-rose-500 to-amber-400'
+                      : 'bg-gradient-to-r from-cyan-400 to-purple-400'
+                  }`}
+                  style={{ width: `${hpPercent}%` }}
+                />
+              </div>
             </div>
           </div>
+
+          {mission ? (
+            <div className="rounded border border-purple-400/25 bg-veil-charcoal/80 px-3.5 py-2.5 backdrop-blur-md">
+              <p
+                data-testid="hud-mission-title"
+                className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-purple-300"
+              >
+                {mission.missionTitle}
+              </p>
+              <ul className="mt-2 space-y-1.5" aria-label="Mission objectives">
+                {mission.objectives.map((obj) => (
+                  <li
+                    key={obj.id}
+                    className={`flex items-center justify-between gap-2 font-mono text-[11px] transition-colors ${
+                      obj.completed ? 'text-emerald-300' : 'text-slate-200'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5 truncate">
+                      {obj.completed ? (
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                      ) : (
+                        <Circle className="h-3.5 w-3.5 shrink-0 text-cyan-400/70" />
+                      )}
+                      <span className={obj.completed ? 'line-through opacity-80' : ''}>
+                        {obj.label}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[10px] text-cyan-200">
+                      {obj.current}/{obj.target}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </div>
 
-        <button
-          type="button"
-          onClick={onPauseClick}
-          disabled={isPaused}
-          aria-label="Pause Game"
-          className="pointer-events-auto inline-flex items-center gap-2 rounded border border-cyan-400/40 bg-veil-charcoal/85 px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-cyan-200 backdrop-blur-md transition-all hover:border-cyan-300 hover:bg-cyan-500/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-50"
-        >
-          <Pause className="h-3.5 w-3.5" />
-          <span>Pause</span>
-          <span className="rounded border border-white/15 bg-slate-900/80 px-1.5 py-0.5 text-[10px] text-veil-muted">
-            ESC
-          </span>
-        </button>
+        {/* Center Notification Banner */}
+        {mission?.latestNotification ? (
+          <div
+            key={mission.latestNotification.id}
+            data-testid="hud-mission-notification"
+            className={`nv-screen-enter hidden rounded border px-4 py-2 text-center font-mono backdrop-blur-md md:block ${
+              NOTIF_TONE_CLASSES[mission.latestNotification.tone]
+            }`}
+          >
+            <p className="text-[10px] font-bold uppercase tracking-[0.24em]">
+              {mission.latestNotification.title}
+            </p>
+            <p className="text-xs text-white/90">{mission.latestNotification.message}</p>
+          </div>
+        ) : null}
+
+        {/* Right Column: Wave Info, Nearby Threats, Pause */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {mission ? (
+            <div
+              data-testid="hud-wave-status"
+              className="flex items-center gap-2 rounded border border-cyan-400/30 bg-veil-charcoal/85 px-3 py-2 font-mono text-xs backdrop-blur-md"
+            >
+              <Waves className="h-3.5 w-3.5 text-veil-cyan" />
+              {mission.wave.status === 'intermission' ? (
+                <span className="text-amber-300">
+                  Next Wave: {mission.wave.intermissionSecondsRemaining}s
+                </span>
+              ) : (
+                <span className="text-cyan-200">
+                  Wave {mission.wave.currentWave}/{mission.wave.totalWaves}
+                </span>
+              )}
+            </div>
+          ) : null}
+
+          <div className="flex items-center gap-2 rounded border border-purple-400/30 bg-veil-charcoal/85 px-3 py-2 font-mono text-xs backdrop-blur-md">
+            <Radar className="h-3.5 w-3.5 text-purple-300" />
+            <span className="hidden text-veil-muted sm:inline">Threats:</span>
+            <span
+              data-testid="hud-nearby-enemies"
+              className={enemies.nearbyCount > 0 ? 'font-bold text-rose-300' : 'text-cyan-200'}
+            >
+              {enemies.nearbyCount}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onPauseClick}
+            disabled={isPaused || isEnded}
+            aria-label="Pause Game"
+            className="pointer-events-auto inline-flex items-center gap-2 rounded border border-cyan-400/40 bg-veil-charcoal/85 px-3.5 py-2 font-mono text-xs uppercase tracking-wider text-cyan-200 backdrop-blur-md transition-all hover:border-cyan-300 hover:bg-cyan-500/15 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-50"
+          >
+            <Pause className="h-3.5 w-3.5" />
+            <span>Pause</span>
+            <span className="rounded border border-white/15 bg-slate-900/80 px-1.5 py-0.5 text-[10px] text-veil-muted">
+              ESC
+            </span>
+          </button>
+        </div>
       </div>
 
-      {/* Bottom HUD Row */}
+      {/* Bottom Row: Controls + Weapon/Ammo + Brand */}
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex flex-wrap items-center gap-3 rounded border border-white/10 bg-veil-charcoal/80 px-3.5 py-2 font-mono text-[11px] text-slate-300 backdrop-blur-md">
           <span>
             <kbd className="rounded border border-cyan-400/35 bg-slate-900 px-1.5 py-0.5 text-[10px] text-cyan-200">
               WASD
             </kbd>{' '}
-            /{' '}
-            <kbd className="rounded border border-cyan-400/35 bg-slate-900 px-1.5 py-0.5 text-[10px] text-cyan-200">
-              ARROWS
-            </kbd>{' '}
             Move
           </span>
           <span className="text-slate-600">|</span>
           <span>
-            <kbd className="rounded border border-purple-400/35 bg-slate-900 px-1.5 py-0.5 text-[10px] text-purple-200">
-              ESC
+            <kbd className="rounded border border-cyan-400/35 bg-slate-900 px-1.5 py-0.5 text-[10px] text-cyan-200">
+              LMB
             </kbd>{' '}
-            Pause
+            Fire
+          </span>
+          <span className="text-slate-600">|</span>
+          <span>
+            <kbd className="rounded border border-purple-400/35 bg-slate-900 px-1.5 py-0.5 text-[10px] text-purple-200">
+              1-3
+            </kbd>{' '}
+            Weapons
+          </span>
+          <span className="text-slate-600">|</span>
+          <span>
+            <kbd className="rounded border border-purple-400/35 bg-slate-900 px-1.5 py-0.5 text-[10px] text-purple-200">
+              R
+            </kbd>{' '}
+            Reload
           </span>
         </div>
 
-        <span className="rounded border border-white/10 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[10px] tracking-wider text-veil-muted backdrop-blur-sm">
-          {GAME_IDENTITY.developerCredit}
-        </span>
+        <div className="flex items-center gap-4">
+          <div className="nv-chamfer-panel border border-cyan-400/30 bg-veil-charcoal/85 px-4 py-2.5 backdrop-blur-md">
+            <div className="flex items-center justify-between gap-4">
+              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-purple-300">
+                <Crosshair className="h-3 w-3 text-veil-cyan" />
+                Slot {weapon.slotNumber}
+              </span>
+              {weapon.isReloading ? (
+                <span
+                  data-testid="hud-reloading-badge"
+                  className="inline-flex items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-amber-300"
+                >
+                  <RefreshCw className="h-3 w-3 animate-spin" />
+                  Reloading...
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-1 flex items-baseline justify-between gap-5">
+              <span
+                data-testid="hud-weapon-name"
+                className="font-display text-sm font-bold uppercase tracking-wider text-white"
+              >
+                {weapon.weaponName}
+              </span>
+              <span data-testid="hud-ammo-value" className="font-mono text-sm font-bold text-cyan-200">
+                {weapon.ammoInMag}
+                <span className="text-xs font-normal text-veil-muted"> / {weapon.reserveAmmo}</span>
+              </span>
+            </div>
+          </div>
+
+          <span className="hidden rounded border border-white/10 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[10px] tracking-wider text-veil-muted backdrop-blur-sm lg:inline">
+            {GAME_IDENTITY.developerCredit}
+          </span>
+        </div>
       </div>
     </div>
   );

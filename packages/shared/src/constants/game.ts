@@ -24,6 +24,11 @@ export const GAME_DISPLAY_CONFIG = {
   maxFps: 60,
 } as const;
 
+export const API_PATHS_PROGRESSION = {
+  get: '/progression',
+  completeMission: '/progression/mission-complete',
+} as const;
+
 export const BRIDGE_EVENT_NAMES = {
   ENGINE_READY: 'engine:ready',
   PRELOAD_PROGRESS: 'engine:preload_progress',
@@ -31,11 +36,32 @@ export const BRIDGE_EVENT_NAMES = {
   ENGINE_ERROR: 'engine:error',
   GAME_PAUSE_CHANGED: 'game:pause_changed',
   GAME_DISTRICT_ENTERED: 'game:district_entered',
+  GAME_COMBAT_HUD_UPDATED: 'game:combat_hud_updated',
+  GAME_PLAYER_DIED: 'game:player_died',
+  GAME_MISSION_UPDATED: 'game:mission_updated',
+  GAME_MISSION_COMPLETED: 'game:mission_completed',
+  GAME_MISSION_FAILED: 'game:mission_failed',
   UI_RESIZE_REQUEST: 'ui:resize_request',
   UI_NAVIGATE_SCENE: 'ui:navigate_scene',
   UI_APPLY_SETTINGS: 'ui:apply_settings',
   UI_SET_PAUSED: 'ui:set_paused',
+  UI_RESTART_DISTRICT: 'ui:restart_district',
+  UI_START_MISSION: 'ui:start_mission',
 } as const;
+
+export const OBJECTIVE_TYPES = [
+  'eliminate',
+  'survive_waves',
+  'reach_location',
+  'collect_items',
+  'activate_points',
+] as const;
+export type ObjectiveType = (typeof OBJECTIVE_TYPES)[number];
+
+export const DEFAULT_MISSION_ID = 'mission-01-signal-breach';
+
+export const WEAPON_IDS = ['pistol', 'assault_rifle', 'energy_weapon'] as const;
+export type WeaponId = (typeof WEAPON_IDS)[number];
 
 export const GRAPHICS_QUALITY_OPTIONS = ['low', 'medium', 'high', 'ultra'] as const;
 export type GraphicsQuality = (typeof GRAPHICS_QUALITY_OPTIONS)[number];

@@ -1,15 +1,32 @@
+import { useEffect } from 'react';
 import { ArrowLeft, Award, Cpu, Play, RotateCcw, Sliders } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { GAME_IDENTITY } from '@neon-veil/shared';
+import { DEFAULT_MISSION_ID, GAME_IDENTITY } from '@neon-veil/shared';
 import { GameViewportLayout } from '../components/layout/GameViewportLayout';
 import { MenuOptionButton } from '../features/menu/MenuOptionButton';
+import {
+  hydrateProgressionFromApi,
+  setActiveMissionId,
+} from '../features/progression/progressionSlice';
+import { useAppDispatch, useAppSelector } from '../hooks/storeHooks';
 
 /**
- * Primary cyberpunk game menu featuring NEW GAME, CONTINUE (disabled until save
- * system exists), SETTINGS, and CREDITS.
+ * Primary cyberpunk game menu featuring NEW GAME, CONTINUE (enabled once
+ * mission progression exists), SETTINGS, and CREDITS.
  */
 export function MainMenuPage() {
   const navigate = useNavigate();
+  const dispatch = useAppDispatch();
+  const progression = useAppSelector((state) => state.progression);
+
+  useEffect(() => {
+    if (progression.syncStatus === 'idle') {
+      void dispatch(hydrateProgressionFromApi());
+    }
+  }, [dispatch, progression.syncStatus]);
+
+  const hasSavedProgression =
+    progression.completedMissionIds.length > 0 || progression.totalXp > 0;
 
   return (
     <GameViewportLayout
@@ -46,7 +63,7 @@ export function MainMenuPage() {
           </p>
           <p className="max-w-md text-sm leading-relaxed text-veil-muted">
             Prepare your neural rig before entering Aethelgard-9. Audio and visual preferences can
-            be tuned in Settings, or begin a fresh signal trace.
+            be tuned in Settings, or deploy into The Forgotten District.
           </p>
 
           <div className="hidden rounded border border-white/10 bg-veil-charcoal/65 p-4 backdrop-blur-sm lg:block">
@@ -54,8 +71,12 @@ export function MainMenuPage() {
               System Status
             </p>
             <div className="mt-2 flex items-center justify-between font-mono text-xs">
-              <span className="text-slate-300">Save Slots</span>
-              <span className="text-rose-300">Offline (Stage 3)</span>
+              <span className="text-slate-300">Agent Progression</span>
+              <span className={hasSavedProgression ? 'text-emerald-300' : 'text-veil-muted'}>
+                {hasSavedProgression
+                  ? `LVL ${progression.level} (${progression.totalXp} XP)`
+                  : 'No Mission Save'}
+              </span>
             </div>
             <div className="mt-1.5 flex items-center justify-between font-mono text-xs">
               <span className="text-slate-300">Phaser Engine</span>
@@ -71,16 +92,25 @@ export function MainMenuPage() {
             description="Initialize a fresh run and view the world briefing."
             icon={<Play className="h-4 w-4" />}
             accent="cyan"
-            onClick={() => navigate('/intro')}
+            onClick={() => {
+              dispatch(setActiveMissionId(DEFAULT_MISSION_ID));
+              navigate('/intro');
+            }}
           />
 
           <MenuOptionButton
             indexLabel="02"
             label="CONTINUE"
-            description="Resume saved progression (no cloud or local save exists yet)."
+            description={
+              hasSavedProgression
+                ? `Resume saved progression (LVL ${progression.level} • ${progression.totalXp} XP).`
+                : 'Resume saved progression (complete a mission to unlock save).'
+            }
             icon={<RotateCcw className="h-4 w-4" />}
-            disabled
-            disabledBadge="Save System Pending"
+            disabled={!hasSavedProgression}
+            disabledBadge={!hasSavedProgression ? 'No Save Yet' : undefined}
+            accent="cyan"
+            onClick={() => navigate('/play')}
           />
 
           <MenuOptionButton

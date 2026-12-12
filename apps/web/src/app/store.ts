@@ -1,5 +1,6 @@
 import { configureStore } from '@reduxjs/toolkit';
 import gameShellReducer from '../features/game/gameShellSlice';
+import progressionReducer from '../features/progression/progressionSlice';
 import settingsReducer from '../features/settings/settingsSlice';
 import systemReducer from '../features/system/systemSlice';
 
@@ -9,6 +10,7 @@ export function createAppStore() {
       system: systemReducer,
       gameShell: gameShellReducer,
       settings: settingsReducer,
+      progression: progressionReducer,
     },
   });
 }

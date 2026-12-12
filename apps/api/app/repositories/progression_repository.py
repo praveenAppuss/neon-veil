@@ -1,0 +1,43 @@
+from __future__ import annotations
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.models.progression import PlayerProgression
+from app.repositories.base import BaseRepository
+
+
+class ProgressionRepository(BaseRepository[PlayerProgression]):
+    """Data access layer for PlayerProgression records."""
+
+    def __init__(self, session: Session) -> None:
+        super().__init__(session, PlayerProgression)
+
+    def get_by_profile_key(self, profile_key: str) -> PlayerProgression | None:
+        stmt = select(PlayerProgression).where(PlayerProgression.profile_key == profile_key)
+        return self.session.execute(stmt).scalar_one_or_none()
+
+    def get_or_create(self, profile_key: str) -> PlayerProgression:
+        record = self.get_by_profile_key(profile_key)
+        if record is not None:
+            return record
+
+        record = PlayerProgression(
+            profile_key=profile_key,
+            total_xp=0,
+            level=1,
+            current_mission_id="mission-01-signal-breach",
+            completed_mission_ids=[],
+            missions_completed_count=0,
+            total_eliminations=0,
+        )
+        self.session.add(record)
+        self.session.commit()
+        self.session.refresh(record)
+        return record
+
+    def save(self, record: PlayerProgression) -> PlayerProgression:
+        self.session.add(record)
+        self.session.commit()
+        self.session.refresh(record)
+        return record

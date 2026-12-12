@@ -60,7 +60,7 @@ describe('PlayPage and Forgotten District flow', () => {
 
     expect(mocks.capturedInitialScene).toBe(SCENE_KEYS.FORGOTTEN_DISTRICT);
     expect(screen.getByText(DISTRICT_METADATA.FORGOTTEN_DISTRICT.name)).toBeInTheDocument();
-    expect(screen.getByText(/integrity \(prototype\)/i)).toBeInTheDocument();
+    expect(screen.getByTestId('hud-health-value')).toHaveTextContent('100 / 100');
 
     const pauseSpy = vi.fn();
     mocks.capturedBridge?.on(BRIDGE_EVENT_NAMES.UI_SET_PAUSED, pauseSpy);
