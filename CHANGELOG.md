@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 6 — Mission System, Objectives & Level Progression
+- Implemented modular `MissionManager` and `MISSION_CATALOG` (`mission-01-signal-breach`, `mission-02-veil-lockdown`) supporting all 5 objective types (`eliminate`, `survive_waves`, `reach_location`, `collect_items`, `activate_points`), notifications, XP reward calculations, failure states, and restart support.
+- Added procedural `MissionInteractables` (Encrypted Signal Core pickups, Veil Relay Terminal nodes, and Checkpoint Waypoint beacons) and `WaveManager` configurable multi-wave enemy progression with intermissions.
+- Added FastAPI progression persistence (`PlayerProgression` SQLAlchemy model, Alembic migration `20261212_0001`, `GET /api/v1/progression`, `POST /api/v1/progression/mission-complete`) and non-sensitive Redux/local progression sync (`progressionSlice`).
+- Upgraded `GameHudOverlay` with mission title, real-time objective checklist, wave counter, player XP/level, and mission notifications; added `MissionResultOverlay` for Mission Completed (XP breakdown, Continue, Replay, Main Menu) and Mission Failed (failure reason, Retry, Main Menu).
+- Enabled `CONTINUE` on `MainMenuPage` whenever saved progression exists and added Vitest + Pytest verification suites.
+
 ### Stage 5 — Combat System, Weapons and Enemy AI
 - Implemented modular combat architecture in `@neon-veil/game`: `CombatSystem`, `WeaponSystem`, `ProjectileSystem` (object-pooled), `DamageSystem`, `HealthSystem`, `EnemyAISystem`, `CombatVfxSystem`, and `CombatAudioSystem`.
 - Implemented mouse aiming, left-click shooting, 3 balanced weapons (**MK-IV Pulse Pistol**, **VX-9 Carbine**, **ARC-7 Plasma Lance**), weapon switching (`1`/`2`/`3`), ammunition & reload (`R`), muzzle flashes, projectile trails, hit sparks, and explosions.
