@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 8 — Inventory, Weapon Collection & Weapon Upgrade System
+- Implemented centralized weapon catalog (`WEAPON_CATALOG` across 8 fictional weapons in 6 categories: Pistol, SMG, Shotgun, Assault Rifle, Sniper Rifle, Special) and 5 rarity classifications (`common`, `uncommon`, `rare`, `epic`, `legendary`) in `@neon-veil/shared`.
+- Implemented 6-channel weapon calibration upgrades (`damage`, `fire_rate`, `magazine`, `reload_speed`, `accuracy`, `recoil_control`) with progressive Weapon Credit costs, Rank 4+ prerequisites, `computeEffectiveWeaponStats`, and mission/XP/level-based `evaluateWeaponUnlocks`.
+- Upgraded `@neon-veil/game` (`WeaponSystem`, `CombatSystem`, `DamageSystem`, `PlayerStatsSystem`, `ForgottenDistrictScene`) so equipped loadout slots 1–3, upgraded stats, scatter pellets, crit multipliers, and recoil damping affect live combat.
+- Extended `apps/api` (`PlayerProgression` + Alembic migration `20261212_0003`, `weapon_inventory.py`, JWT-protected `POST /api/v1/progression/weapons/equip` and `POST /api/v1/progression/weapons/upgrades`) with server-side ownership, credit, prerequisite, and duplicate transaction validation.
+- Built cyberpunk `WeaponInventoryPanel`, procedural `WeaponSvgPreview`, `ArsenalPage` (`/arsenal`), Main Menu Arsenal entry, HUD weapon rarity pills, and Mission Result unlock notifications.
+- Added Stage 8 Vitest (`weaponInventory.test.ts`, `ArsenalInventory.test.tsx`) and Pytest verification suites.
+
 ### Stage 7 — Player Progression, XP Levels & Skill Upgrade System
 - Implemented canonical progressive XP leveling curve (`calculateXpRequiredForLevel`, `computeLevelProgress`) and 6 skill upgrade definitions (`health_boost`, `combat_damage`, `tactical_speed`, `advanced_reload`, `critical_strike`, `defensive_armor`) in `@neon-veil/shared`.
 - Implemented centralized `PlayerStatsSystem` in `@neon-veil/game` wiring all 6 skill upgrades directly into live gameplay (Max Integrity, Movement Speed, Weapon Damage, Reload Duration, Critical Hit Chance/Burst VFX, and Armor Mitigation) plus level-up detection (`GAME_LEVEL_UP`).
