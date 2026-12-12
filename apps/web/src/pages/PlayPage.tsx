@@ -112,6 +112,8 @@ export function PlayPage() {
         initialMissionId={progression.currentMissionId}
         initialTotalXp={progression.totalXp}
         initialSkills={progression.skillLevels}
+        initialLoadout={progression.equippedLoadout}
+        initialWeaponUpgrades={progression.weaponUpgrades}
         fullBleed
         onBridgeReady={handleBridgeReady}
         onMissionCompleted={handleMissionCompleted}
@@ -145,8 +147,10 @@ export function PlayPage() {
           failed={effectiveFailure}
           agentLevel={progression.level}
           upgradePoints={progression.upgradePoints}
+          unlockedWeaponIds={progression.lastUnlockedWeaponIds}
           onContinueNextMission={handleContinueNextMission}
           onReplayOrRetry={handleReplayOrRetry}
+          onOpenArsenal={() => navigate('/arsenal')}
           onOpenSkills={() => navigate('/progression')}
           onMainMenu={handleMainMenu}
         />

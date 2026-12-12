@@ -13,6 +13,8 @@ import type {
   MissionFailedPayload,
   MissionSnapshot,
   PlayerDeathPayload,
+  WeaponLoadoutUpdatePayload,
+  WeaponUnlockedPayload,
 } from '../types/game';
 
 export interface GameToUiEventMap {
@@ -28,6 +30,7 @@ export interface GameToUiEventMap {
   [BRIDGE_EVENT_NAMES.GAME_MISSION_COMPLETED]: MissionCompletedPayload;
   [BRIDGE_EVENT_NAMES.GAME_MISSION_FAILED]: MissionFailedPayload;
   [BRIDGE_EVENT_NAMES.GAME_LEVEL_UP]: LevelUpPayload;
+  [BRIDGE_EVENT_NAMES.GAME_WEAPON_UNLOCKED]: WeaponUnlockedPayload;
 }
 
 export interface UiToGameEventMap {
@@ -35,6 +38,7 @@ export interface UiToGameEventMap {
   [BRIDGE_EVENT_NAMES.UI_NAVIGATE_SCENE]: { scene: SceneKey };
   [BRIDGE_EVENT_NAMES.UI_APPLY_SETTINGS]: GameSettings;
   [BRIDGE_EVENT_NAMES.UI_APPLY_SKILLS]: SkillLevelsMap;
+  [BRIDGE_EVENT_NAMES.UI_APPLY_LOADOUT]: WeaponLoadoutUpdatePayload;
   [BRIDGE_EVENT_NAMES.UI_SET_PAUSED]: { paused: boolean };
   [BRIDGE_EVENT_NAMES.UI_RESTART_DISTRICT]: Record<string, never>;
   [BRIDGE_EVENT_NAMES.UI_START_MISSION]: { missionId: string };

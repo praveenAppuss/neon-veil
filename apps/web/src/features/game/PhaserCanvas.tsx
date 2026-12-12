@@ -5,6 +5,8 @@ import {
   type MissionCompletedPayload,
   type SceneKey,
   type SkillLevelsMap,
+  type WeaponId,
+  type WeaponUpgradesMap,
 } from '@neon-veil/shared';
 import { createNeonVeilGame, GameBridge, type NeonVeilGameInstance } from '@neon-veil/game';
 import { ErrorState } from '../../components/feedback/ErrorState';
@@ -32,6 +34,8 @@ interface PhaserCanvasProps {
   initialMissionId?: string;
   initialTotalXp?: number;
   initialSkills?: SkillLevelsMap;
+  initialLoadout?: (WeaponId | null)[];
+  initialWeaponUpgrades?: WeaponUpgradesMap;
   fullBleed?: boolean;
   onBridgeReady?: (bridge: GameBridge | null) => void;
   onMissionCompleted?: (payload: MissionCompletedPayload) => void;
@@ -46,6 +50,8 @@ export function PhaserCanvas({
   initialMissionId,
   initialTotalXp,
   initialSkills,
+  initialLoadout,
+  initialWeaponUpgrades,
   fullBleed = false,
   onBridgeReady,
   onMissionCompleted,
@@ -56,6 +62,8 @@ export function PhaserCanvas({
   const initialMissionIdRef = useRef(initialMissionId);
   const initialTotalXpRef = useRef(initialTotalXp);
   const initialSkillsRef = useRef(initialSkills);
+  const initialLoadoutRef = useRef(initialLoadout);
+  const initialWeaponUpgradesRef = useRef(initialWeaponUpgrades);
   const onMissionCompletedRef = useRef(onMissionCompleted);
   onMissionCompletedRef.current = onMissionCompleted;
 
@@ -126,6 +134,8 @@ export function PhaserCanvas({
         initialMissionId: initialMissionIdRef.current,
         initialTotalXp: initialTotalXpRef.current,
         initialSkills: initialSkillsRef.current,
+        initialLoadout: initialLoadoutRef.current,
+        initialWeaponUpgrades: initialWeaponUpgradesRef.current,
       });
 
       if (typeof ResizeObserver !== 'undefined') {
@@ -175,6 +185,15 @@ export function PhaserCanvas({
       bridgeRef.current?.emit(BRIDGE_EVENT_NAMES.UI_APPLY_SKILLS, initialSkills);
     }
   }, [initialSkills]);
+
+  useEffect(() => {
+    if (initialLoadout) {
+      bridgeRef.current?.emit(BRIDGE_EVENT_NAMES.UI_APPLY_LOADOUT, {
+        equippedLoadout: initialLoadout,
+        weaponUpgrades: initialWeaponUpgrades ?? {},
+      });
+    }
+  }, [initialLoadout, initialWeaponUpgrades]);
 
   return (
     <div className={`relative flex w-full flex-col ${fullBleed ? 'h-full' : 'gap-3'}`}>

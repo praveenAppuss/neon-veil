@@ -5,6 +5,11 @@ from sqlalchemy.orm import Session
 
 from app.models.progression import PlayerProgression
 from app.repositories.base import BaseRepository
+from app.services.weapon_inventory import (
+    DEFAULT_EQUIPPED_LOADOUT,
+    STARTER_WEAPON_IDS,
+    default_unlock_history,
+)
 
 DEFAULT_SKILL_LEVELS: dict[str, int] = {
     "health_boost": 0,
@@ -42,6 +47,12 @@ class ProgressionRepository(BaseRepository[PlayerProgression]):
             completed_mission_ids=[],
             missions_completed_count=0,
             total_eliminations=0,
+            weapon_credits=100,
+            owned_weapon_ids=list(STARTER_WEAPON_IDS),
+            equipped_loadout=list(DEFAULT_EQUIPPED_LOADOUT),
+            weapon_upgrades={},
+            weapon_unlock_history=default_unlock_history(),
+            processed_upgrade_tx_ids=[],
         )
         self.session.add(record)
         self.session.commit()

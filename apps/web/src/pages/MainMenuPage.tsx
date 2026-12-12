@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { ArrowLeft, Award, Cpu, Play, RotateCcw, Sliders, Sparkles } from 'lucide-react';
+import { ArrowLeft, Award, Cpu, Crosshair, Play, RotateCcw, Sliders, Sparkles } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { DEFAULT_MISSION_ID, GAME_IDENTITY } from '@neon-veil/shared';
+import { DEFAULT_MISSION_ID, GAME_IDENTITY, WEAPON_IDS } from '@neon-veil/shared';
 import { GameViewportLayout } from '../components/layout/GameViewportLayout';
 import { MenuOptionButton } from '../features/menu/MenuOptionButton';
 import {
@@ -79,6 +79,12 @@ export function MainMenuPage() {
               </span>
             </div>
             <div className="mt-1.5 flex items-center justify-between font-mono text-xs">
+              <span className="text-slate-300">Arsenal Armory</span>
+              <span className="text-purple-300">
+                {progression.ownedWeaponIds.length}/{WEAPON_IDS.length} Weapons ({progression.weaponCredits} CR)
+              </span>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between font-mono text-xs">
               <span className="text-slate-300">Phaser Engine</span>
               <span className="text-cyan-300">Standby Ready</span>
             </div>
@@ -128,19 +134,28 @@ export function MainMenuPage() {
 
           <MenuOptionButton
             indexLabel="04"
-            label="SETTINGS"
-            description="Adjust audio channels, display mode, and graphics quality."
-            icon={<Sliders className="h-4 w-4" />}
+            label="ARSENAL"
+            description={`Manage loadout slots 1–3, rarities, and upgrades (${progression.weaponCredits} CR).`}
+            icon={<Crosshair className="h-4 w-4" />}
             accent="cyan"
-            onClick={() => navigate('/settings')}
+            onClick={() => navigate('/arsenal')}
           />
 
           <MenuOptionButton
             indexLabel="05"
+            label="SETTINGS"
+            description="Adjust audio channels, display mode, and graphics quality."
+            icon={<Sliders className="h-4 w-4" />}
+            accent="violet"
+            onClick={() => navigate('/settings')}
+          />
+
+          <MenuOptionButton
+            indexLabel="06"
             label="CREDITS"
             description="View project attribution, developer credit, and stack."
             icon={<Award className="h-4 w-4" />}
-            accent="violet"
+            accent="cyan"
             onClick={() => navigate('/credits')}
           />
         </nav>

@@ -48,13 +48,18 @@ export class PlayerStatsSystem {
   public rollOutgoingPlayerDamage(
     baseDamage: number,
     randomFn: () => number = Math.random,
+    weaponCritMultiplier?: number,
   ): { damage: number; isCritical: boolean } {
     if (baseDamage <= 0) {
       return { damage: 0, isCritical: false };
     }
     const scaled = baseDamage * this.attributes.damageMultiplier;
     const isCritical = this.attributes.critChance > 0 && randomFn() < this.attributes.critChance;
-    const final = isCritical ? scaled * this.attributes.critMultiplier : scaled;
+    const effectiveCritMultiplier =
+      typeof weaponCritMultiplier === 'number'
+        ? Math.max(1.35, weaponCritMultiplier + (this.attributes.critMultiplier - 1.75))
+        : this.attributes.critMultiplier;
+    const final = isCritical ? scaled * effectiveCritMultiplier : scaled;
     return {
       damage: Math.max(1, Math.round(final)),
       isCritical,

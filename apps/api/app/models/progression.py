@@ -26,3 +26,13 @@ class PlayerProgression(Base, TimestampMixin):
     completed_mission_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     missions_completed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     total_eliminations: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    weapon_credits: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
+    owned_weapon_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    equipped_loadout: Mapped[list[str | None]] = mapped_column(JSON, default=list, nullable=False)
+    weapon_upgrades: Mapped[dict[str, dict[str, int]]] = mapped_column(
+        JSON, default=dict, nullable=False
+    )
+    weapon_unlock_history: Mapped[list[dict[str, str]]] = mapped_column(
+        JSON, default=list, nullable=False
+    )
+    processed_upgrade_tx_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)

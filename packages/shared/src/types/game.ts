@@ -45,6 +45,10 @@ export interface WeaponStatusSnapshot {
   reserveAmmo: number;
   isReloading: boolean;
   reloadProgress: number;
+  category?: import('../constants/weapons').WeaponCategory;
+  rarity?: import('../constants/weapons').WeaponRarity;
+  effectiveDamage?: number;
+  effectiveAccuracy?: number;
 }
 
 export interface EnemySummarySnapshot {
@@ -124,6 +128,18 @@ export interface MissionCompletedPayload {
   totalPlayerXp: number;
   levelProgress: LevelProgressInfo;
   rewardClaimId: string;
+  weaponCreditsEarned?: number;
+  unlockedWeaponIds?: WeaponId[];
+}
+
+export interface WeaponUnlockedPayload {
+  weaponIds: WeaponId[];
+  source: string;
+}
+
+export interface WeaponLoadoutUpdatePayload {
+  equippedLoadout: (WeaponId | null)[];
+  weaponUpgrades: import('../constants/weapons').WeaponUpgradesMap;
 }
 
 export interface LevelUpPayload {
@@ -155,6 +171,11 @@ export interface PlayerProgressionSnapshot {
   currentMissionId: string;
   missionsCompletedCount: number;
   totalEliminations: number;
+  weaponCredits: number;
+  ownedWeaponIds: WeaponId[];
+  equippedLoadout: (WeaponId | null)[];
+  weaponUpgrades: import('../constants/weapons').WeaponUpgradesMap;
+  weaponUnlockHistory: import('../constants/weapons').WeaponUnlockRecord[];
 }
 
 export interface AuthUserSummary {

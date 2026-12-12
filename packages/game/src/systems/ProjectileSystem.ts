@@ -15,6 +15,7 @@ export interface SpawnProjectileParams {
   color: number;
   trailColor: number;
   weaponId?: WeaponId;
+  critMultiplier?: number;
 }
 
 export interface PooledProjectile {
@@ -24,6 +25,7 @@ export interface PooledProjectile {
   owner: ProjectileOwner;
   damage: number;
   weaponId?: WeaponId;
+  critMultiplier?: number;
   color: number;
   trailColor: number;
   originX: number;
@@ -85,6 +87,7 @@ export class ProjectileSystem {
     item.owner = params.owner;
     item.damage = params.damage;
     item.weaponId = params.weaponId;
+    item.critMultiplier = params.critMultiplier;
     item.color = params.color;
     item.trailColor = params.trailColor;
     item.originX = params.x;

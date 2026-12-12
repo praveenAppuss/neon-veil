@@ -34,6 +34,8 @@ export const API_PATHS_PROGRESSION = {
   get: '/progression',
   completeMission: '/progression/mission-complete',
   purchaseUpgrade: '/progression/upgrades',
+  equipWeapon: '/progression/weapons/equip',
+  upgradeWeapon: '/progression/weapons/upgrades',
 } as const;
 
 export const BRIDGE_EVENT_NAMES = {
@@ -49,10 +51,12 @@ export const BRIDGE_EVENT_NAMES = {
   GAME_MISSION_COMPLETED: 'game:mission_completed',
   GAME_MISSION_FAILED: 'game:mission_failed',
   GAME_LEVEL_UP: 'game:level_up',
+  GAME_WEAPON_UNLOCKED: 'game:weapon_unlocked',
   UI_RESIZE_REQUEST: 'ui:resize_request',
   UI_NAVIGATE_SCENE: 'ui:navigate_scene',
   UI_APPLY_SETTINGS: 'ui:apply_settings',
   UI_APPLY_SKILLS: 'ui:apply_skills',
+  UI_APPLY_LOADOUT: 'ui:apply_loadout',
   UI_SET_PAUSED: 'ui:set_paused',
   UI_RESTART_DISTRICT: 'ui:restart_district',
   UI_START_MISSION: 'ui:start_mission',
@@ -69,8 +73,7 @@ export type ObjectiveType = (typeof OBJECTIVE_TYPES)[number];
 
 export const DEFAULT_MISSION_ID = 'mission-01-signal-breach';
 
-export const WEAPON_IDS = ['pistol', 'assault_rifle', 'energy_weapon'] as const;
-export type WeaponId = (typeof WEAPON_IDS)[number];
+export { WEAPON_IDS, type WeaponId } from './weapons';
 
 export const GRAPHICS_QUALITY_OPTIONS = ['low', 'medium', 'high', 'ultra'] as const;
 export type GraphicsQuality = (typeof GRAPHICS_QUALITY_OPTIONS)[number];
