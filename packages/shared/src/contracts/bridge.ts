@@ -1,4 +1,5 @@
 import { BRIDGE_EVENT_NAMES, type SceneKey } from '../constants/game';
+import type { MusicTrackId } from '../constants/audio';
 import type { SkillLevelsMap } from '../constants/progression';
 import type {
   CombatHudSnapshot,
@@ -44,6 +45,7 @@ export interface UiToGameEventMap {
   [BRIDGE_EVENT_NAMES.UI_SET_PAUSED]: { paused: boolean };
   [BRIDGE_EVENT_NAMES.UI_RESTART_DISTRICT]: Record<string, never>;
   [BRIDGE_EVENT_NAMES.UI_START_MISSION]: { missionId: string };
+  [BRIDGE_EVENT_NAMES.UI_PLAY_MUSIC]: { trackId: MusicTrackId };
 }
 
 export type BridgeEventMap = GameToUiEventMap & UiToGameEventMap;
