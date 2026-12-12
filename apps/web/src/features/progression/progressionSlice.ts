@@ -1,8 +1,12 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import {
+  DEFAULT_ENVIRONMENT_ID,
   DEFAULT_EQUIPPED_LOADOUT,
   DEFAULT_MISSION_ID,
+  ENVIRONMENT_IDS,
   SKILL_CATALOG,
+  STARTER_ENVIRONMENT_IDS,
+  STARTER_MISSION_IDS,
   STARTER_WEAPON_IDS,
   WEAPON_IDS,
   canPurchaseWeaponUpgrade,
@@ -10,12 +14,17 @@ import {
   computePlayerAttributes,
   computeTotalPointsSpent,
   createDefaultSkillLevels,
+  evaluateEnvironmentUnlocks,
+  evaluateMissionUnlocks,
   evaluateWeaponUnlocks,
   getSkillUpgradeCost,
+  getWorldMissionMeta,
   normalizeSkillLevels,
   normalizeWeaponUpgradeLevels,
   type AuthUserSummary,
+  type EnvironmentId,
   type MissionCompletedPayload,
+  type MissionCompletionRecord,
   type PlayerProgressionSnapshot,
   type SkillId,
   type WeaponId,
@@ -35,10 +44,15 @@ import {
   fetchBackendProgression,
   purchaseUpgradeOnBackend,
   purchaseWeaponUpgradeOnBackend,
+  selectWorldTargetOnBackend,
   syncMissionCompletionToBackend,
 } from '../../services/progressionService';
 
 export const PROGRESSION_STORAGE_KEY = 'neon_veil_progression_v1';
+
+function isValidEnvironmentId(value: unknown): value is EnvironmentId {
+  return typeof value === 'string' && (ENVIRONMENT_IDS as readonly string[]).includes(value);
+}
 
 function isValidWeaponId(value: unknown): value is WeaponId {
   return typeof value === 'string' && (WEAPON_IDS as readonly string[]).includes(value);
@@ -96,6 +110,10 @@ function buildDefaultSnapshot(): PlayerProgressionSnapshot {
     equippedLoadout: [...DEFAULT_EQUIPPED_LOADOUT],
     weaponUpgrades: {},
     weaponUnlockHistory: buildStarterUnlockHistory(),
+    unlockedEnvironmentIds: [...STARTER_ENVIRONMENT_IDS],
+    unlockedMissionIds: [...STARTER_MISSION_IDS],
+    currentEnvironmentId: DEFAULT_ENVIRONMENT_ID,
+    missionResults: {},
   };
 }
 
@@ -113,6 +131,8 @@ export interface ProgressionState extends PlayerProgressionSnapshot {
   weaponUpgradeError: string | null;
   lastUpgradedWeaponId: WeaponId | null;
   lastUnlockedWeaponIds: WeaponId[];
+  lastUnlockedEnvironmentIds: EnvironmentId[];
+  worldError: string | null;
 }
 
 export function loadPersistedProgression(): PlayerProgressionSnapshot {
@@ -172,6 +192,43 @@ export function loadPersistedProgression(): PlayerProgressionSnapshot {
         )
       : buildStarterUnlockHistory();
 
+    const envSet = new Set<EnvironmentId>(STARTER_ENVIRONMENT_IDS);
+    if (Array.isArray(parsed.unlockedEnvironmentIds)) {
+      for (const e of parsed.unlockedEnvironmentIds) {
+        if (isValidEnvironmentId(e)) {
+          envSet.add(e);
+        }
+      }
+    }
+    const addedEnvs = evaluateEnvironmentUnlocks({
+      unlockedEnvironmentIds: [...envSet],
+      completedMissionIds,
+      level: lvl.level,
+    });
+    for (const e of addedEnvs) {
+      envSet.add(e);
+    }
+    const derivedUnlockedEnvs = [...envSet];
+
+    const missionSet = new Set<string>(STARTER_MISSION_IDS);
+    if (Array.isArray(parsed.unlockedMissionIds)) {
+      for (const m of parsed.unlockedMissionIds) {
+        if (typeof m === 'string' && m.length > 0) {
+          missionSet.add(m);
+        }
+      }
+    }
+    const addedMissions = evaluateMissionUnlocks({
+      unlockedEnvironmentIds: derivedUnlockedEnvs,
+      unlockedMissionIds: [...missionSet],
+      completedMissionIds,
+      level: lvl.level,
+    });
+    for (const m of addedMissions) {
+      missionSet.add(m);
+    }
+    const derivedUnlockedMissions = [...missionSet];
+
     return {
       totalXp,
       level: lvl.level,
@@ -201,6 +258,17 @@ export function loadPersistedProgression(): PlayerProgressionSnapshot {
       equippedLoadout,
       weaponUpgrades: normalizeUpgradesMap(parsed.weaponUpgrades),
       weaponUnlockHistory,
+      unlockedEnvironmentIds: derivedUnlockedEnvs,
+      unlockedMissionIds: derivedUnlockedMissions,
+      currentEnvironmentId:
+        isValidEnvironmentId(parsed.currentEnvironmentId) &&
+        derivedUnlockedEnvs.includes(parsed.currentEnvironmentId)
+          ? parsed.currentEnvironmentId
+          : DEFAULT_ENVIRONMENT_ID,
+      missionResults:
+        parsed.missionResults && typeof parsed.missionResults === 'object'
+          ? (parsed.missionResults as Record<string, MissionCompletionRecord>)
+          : {},
     };
   } catch {
     return buildDefaultSnapshot();
@@ -237,6 +305,10 @@ function toSnapshot(state: ProgressionState): PlayerProgressionSnapshot {
     equippedLoadout: [...state.equippedLoadout],
     weaponUpgrades: normalizeUpgradesMap(state.weaponUpgrades),
     weaponUnlockHistory: [...state.weaponUnlockHistory],
+    unlockedEnvironmentIds: [...(state.unlockedEnvironmentIds ?? STARTER_ENVIRONMENT_IDS)],
+    unlockedMissionIds: [...(state.unlockedMissionIds ?? STARTER_MISSION_IDS)],
+    currentEnvironmentId: state.currentEnvironmentId ?? DEFAULT_ENVIRONMENT_ID,
+    missionResults: { ...(state.missionResults ?? {}) },
   };
 }
 
@@ -265,6 +337,14 @@ function applySnapshotToState(state: ProgressionState, snap: PlayerProgressionSn
   state.weaponUnlockHistory = Array.isArray(snap.weaponUnlockHistory)
     ? [...snap.weaponUnlockHistory]
     : state.weaponUnlockHistory;
+  state.unlockedEnvironmentIds = Array.isArray(snap.unlockedEnvironmentIds)
+    ? [...snap.unlockedEnvironmentIds]
+    : state.unlockedEnvironmentIds;
+  state.unlockedMissionIds = Array.isArray(snap.unlockedMissionIds)
+    ? [...snap.unlockedMissionIds]
+    : state.unlockedMissionIds;
+  state.currentEnvironmentId = snap.currentEnvironmentId ?? state.currentEnvironmentId;
+  state.missionResults = snap.missionResults ? { ...snap.missionResults } : state.missionResults;
 }
 
 function createInitialState(): ProgressionState {
@@ -281,6 +361,8 @@ function createInitialState(): ProgressionState {
     weaponUpgradeError: null,
     lastUpgradedWeaponId: null,
     lastUnlockedWeaponIds: [],
+    lastUnlockedEnvironmentIds: [],
+    worldError: null,
   };
 }
 
@@ -428,6 +510,44 @@ export const purchaseWeaponUpgrade = createAsyncThunk<
   },
 );
 
+export const selectWorldDeployment = createAsyncThunk<
+  | { mode: 'backend'; snapshot: PlayerProgressionSnapshot }
+  | { mode: 'local'; environmentId: EnvironmentId; missionId: string },
+  { environmentId: EnvironmentId; missionId: string },
+  { state: { progression: ProgressionState }; rejectValue: string }
+>('progression/selectWorldDeployment', async ({ environmentId, missionId }, { getState, rejectWithValue }) => {
+  const state = getState().progression;
+  const unlockedEnvs = state.unlockedEnvironmentIds ?? [...STARTER_ENVIRONMENT_IDS];
+  const unlockedMissions = state.unlockedMissionIds ?? [...STARTER_MISSION_IDS];
+
+  if (!unlockedEnvs.includes(environmentId)) {
+    return rejectWithValue('Environment sector is still locked.');
+  }
+  if (!unlockedMissions.includes(missionId)) {
+    return rejectWithValue('Selected operation is still locked.');
+  }
+  const missionMeta = getWorldMissionMeta(missionId);
+  if (missionMeta.environmentId !== environmentId) {
+    return rejectWithValue('Selected operation does not belong to this environment.');
+  }
+
+  if (state.authUser) {
+    try {
+      const snapshot = await selectWorldTargetOnBackend({
+        environment_id: environmentId,
+        mission_id: missionId,
+      });
+      return { mode: 'backend', snapshot };
+    } catch (error) {
+      return rejectWithValue(
+        error instanceof Error ? error.message : 'Unable to validate deployment on backend.',
+      );
+    }
+  }
+
+  return { mode: 'local', environmentId, missionId };
+});
+
 export const loginAndSyncProgression = createAsyncThunk<
   { user: AuthUserSummary; snapshot: PlayerProgressionSnapshot },
   LoginPayload,
@@ -490,8 +610,47 @@ export const progressionSlice = createSlice({
       if (!state.completedMissionIds.includes(payload.missionId)) {
         state.completedMissionIds.push(payload.missionId);
       }
+
+      const prevResults = { ...(state.missionResults ?? {}) };
+      const existing = prevResults[payload.missionId];
+      prevResults[payload.missionId] = {
+        completions: (existing?.completions ?? 0) + 1,
+        bestXp: Math.max(existing?.bestXp ?? 0, payload.rewards.totalXpEarned),
+        bestEliminations: Math.max(
+          existing?.bestEliminations ?? 0,
+          payload.rewards.enemiesEliminated,
+        ),
+        lastCompletedAt: new Date().toISOString(),
+      };
+      state.missionResults = prevResults;
+
+      const unlockedEnvs = state.unlockedEnvironmentIds ?? [...STARTER_ENVIRONMENT_IDS];
+      const addedEnvs = evaluateEnvironmentUnlocks({
+        unlockedEnvironmentIds: unlockedEnvs,
+        completedMissionIds: state.completedMissionIds,
+        level: state.level,
+      });
+      if (addedEnvs.length > 0) {
+        state.unlockedEnvironmentIds = [...unlockedEnvs, ...addedEnvs];
+      }
+      state.lastUnlockedEnvironmentIds = addedEnvs;
+
+      const unlockedMissions = state.unlockedMissionIds ?? [...STARTER_MISSION_IDS];
+      const addedMissions = evaluateMissionUnlocks({
+        unlockedEnvironmentIds: state.unlockedEnvironmentIds ?? unlockedEnvs,
+        unlockedMissionIds: unlockedMissions,
+        completedMissionIds: state.completedMissionIds,
+        level: state.level,
+      });
+      if (addedMissions.length > 0) {
+        state.unlockedMissionIds = [...unlockedMissions, ...addedMissions];
+      }
+
       if (payload.nextMissionId) {
         state.currentMissionId = payload.nextMissionId;
+        state.currentEnvironmentId = getWorldMissionMeta(payload.nextMissionId).environmentId;
+      } else {
+        state.currentEnvironmentId = getWorldMissionMeta(payload.missionId).environmentId;
       }
 
       const newlyUnlocked = evaluateWeaponUnlocks({
@@ -518,6 +677,7 @@ export const progressionSlice = createSlice({
     },
     setActiveMissionId(state, action: PayloadAction<string>) {
       state.currentMissionId = action.payload;
+      state.currentEnvironmentId = getWorldMissionMeta(action.payload).environmentId;
       saveProgressionLocally(toSnapshot(state));
     },
     clearUpgradeFeedback(state) {
@@ -552,6 +712,8 @@ export const progressionSlice = createSlice({
         weaponUpgradeError: null,
         lastUpgradedWeaponId: null,
         lastUnlockedWeaponIds: [],
+        lastUnlockedEnvironmentIds: [],
+        worldError: null,
       };
     },
   },
@@ -658,6 +820,24 @@ export const progressionSlice = createSlice({
       })
       .addCase(purchaseWeaponUpgrade.rejected, (state, action) => {
         state.weaponUpgradeError = action.payload ?? 'Weapon upgrade failed.';
+      })
+      .addCase(selectWorldDeployment.pending, (state) => {
+        state.worldError = null;
+      })
+      .addCase(selectWorldDeployment.fulfilled, (state, action) => {
+        state.worldError = null;
+        if (action.payload.mode === 'backend') {
+          state.syncStatus = 'synced';
+          applySnapshotToState(state, action.payload.snapshot);
+          saveProgressionLocally(action.payload.snapshot);
+        } else {
+          state.currentEnvironmentId = action.payload.environmentId;
+          state.currentMissionId = action.payload.missionId;
+          saveProgressionLocally(toSnapshot(state));
+        }
+      })
+      .addCase(selectWorldDeployment.rejected, (state, action) => {
+        state.worldError = action.payload ?? 'Deployment selection failed.';
       })
       .addCase(loginAndSyncProgression.pending, (state) => {
         state.authStatus = 'loading';

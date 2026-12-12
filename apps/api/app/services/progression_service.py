@@ -11,10 +11,12 @@ from app.repositories.progression_repository import DEFAULT_SKILL_LEVELS, Progre
 from app.schemas.progression import (
     EquipWeaponRequest,
     MissionCompletionRequest,
+    MissionResultResponse,
     PlayerAttributesResponse,
     ProgressionResponse,
     PurchaseUpgradeRequest,
     PurchaseWeaponUpgradeRequest,
+    SelectWorldRequest,
     WeaponUnlockRecordResponse,
 )
 from app.services.weapon_inventory import (
@@ -23,6 +25,14 @@ from app.services.weapon_inventory import (
     evaluate_weapon_unlocks,
     normalize_weapon_upgrades,
     purchase_weapon_upgrade_for_record,
+)
+from app.services.world_progression import (
+    MISSION_TO_ENVIRONMENT,
+    ensure_world_initialized,
+    evaluate_world_unlocks,
+    record_mission_result,
+    select_world_target,
+    validate_mission_completion_access,
 )
 
 MAX_SKILL_LEVEL = 5
@@ -91,6 +101,7 @@ def compute_player_attributes(skill_levels: dict[str, int]) -> PlayerAttributesR
 
 def _to_response(record: PlayerProgression) -> ProgressionResponse:
     ensure_inventory_initialized(record)
+    ensure_world_initialized(record)
     lvl = compute_level_progress(record.total_xp)
     skills = normalize_skill_levels(record.skill_levels)
     unlock_history = [
@@ -102,6 +113,16 @@ def _to_response(record: PlayerProgression) -> ProgressionResponse:
         for item in (record.weapon_unlock_history or [])
         if isinstance(item, dict) and "weapon_id" in item
     ]
+    mission_results = {
+        mid: MissionResultResponse(
+            completions=int(info.get("completions", 0)),
+            best_xp=int(info.get("best_xp", 0)),
+            best_eliminations=int(info.get("best_eliminations", 0)),
+            last_completed_at=str(info.get("last_completed_at", "")),
+        )
+        for mid, info in (record.mission_results or {}).items()
+        if isinstance(info, dict)
+    }
     return ProgressionResponse(
         total_xp=record.total_xp,
         level=lvl.level,
@@ -119,6 +140,10 @@ def _to_response(record: PlayerProgression) -> ProgressionResponse:
         equipped_loadout=list(record.equipped_loadout or []),
         weapon_upgrades=normalize_weapon_upgrades(record.weapon_upgrades),
         weapon_unlock_history=unlock_history,
+        current_environment_id=record.current_environment_id or "neon_city",
+        unlocked_environment_ids=list(record.unlocked_environment_ids or ["neon_city"]),
+        unlocked_mission_ids=list(record.unlocked_mission_ids or ["mission-01-signal-breach"]),
+        mission_results=mission_results,
     )
 
 
@@ -140,6 +165,8 @@ def record_mission_completion(
     # Idempotency guard: prevent duplicate mission reward processing.
     if payload.reward_claim_id in processed_claims:
         return _to_response(record)
+
+    validate_mission_completion_access(record, payload.mission_id)
 
     processed_claims.append(payload.reward_claim_id)
     if len(processed_claims) > MAX_CLAIM_HISTORY:
@@ -164,8 +191,18 @@ def record_mission_completion(
         completed.append(payload.mission_id)
     record.completed_mission_ids = completed
 
+    record_mission_result(
+        record,
+        mission_id=payload.mission_id,
+        xp_earned=payload.xp_earned,
+        enemies_eliminated=payload.enemies_eliminated,
+    )
+    evaluate_world_unlocks(record)
+
     if payload.next_mission_id:
         record.current_mission_id = payload.next_mission_id
+        if payload.next_mission_id in MISSION_TO_ENVIRONMENT:
+            record.current_environment_id = MISSION_TO_ENVIRONMENT[payload.next_mission_id]
     else:
         record.current_mission_id = payload.mission_id
 
@@ -241,4 +278,20 @@ def purchase_weapon_upgrade(
         transaction_id=payload.transaction_id,
     )
     saved = repo.save(record) if applied else record
+    return _to_response(saved)
+
+
+def select_world(
+    session: Session,
+    payload: SelectWorldRequest,
+    profile_key: str,
+) -> ProgressionResponse:
+    repo = ProgressionRepository(session)
+    record = repo.get_or_create(profile_key)
+    select_world_target(
+        record,
+        environment_id=payload.environment_id,
+        mission_id=payload.mission_id,
+    )
+    saved = repo.save(record)
     return _to_response(saved)

@@ -10,6 +10,7 @@ import { PlayPage } from '../pages/PlayPage';
 import { ProgressionPage } from '../pages/ProgressionPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { SystemDiagnosticsPage } from '../pages/SystemDiagnosticsPage';
+import { WorldMapPage } from '../pages/WorldMapPage';
 
 function DiagnosticsShellLayout() {
   return (
@@ -39,6 +40,10 @@ export const router = createBrowserRouter([
   {
     path: '/arsenal',
     element: <ArsenalPage />,
+  },
+  {
+    path: '/world',
+    element: <WorldMapPage />,
   },
   {
     path: '/progression',

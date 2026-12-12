@@ -36,3 +36,13 @@ class PlayerProgression(Base, TimestampMixin):
         JSON, default=list, nullable=False
     )
     processed_upgrade_tx_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    current_environment_id: Mapped[str] = mapped_column(
+        String(48), default="neon_city", nullable=False
+    )
+    unlocked_environment_ids: Mapped[list[str]] = mapped_column(
+        JSON, default=list, nullable=False
+    )
+    unlocked_mission_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    mission_results: Mapped[dict[str, dict[str, int | str]]] = mapped_column(
+        JSON, default=dict, nullable=False
+    )

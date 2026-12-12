@@ -27,6 +27,13 @@ export interface GameDistrictInfo {
   districtId: string;
   districtName: string;
   sectorLabel: string;
+  environmentId?: import('../constants/environments').EnvironmentId;
+}
+
+export interface EnvironmentEventPayload {
+  kind: 'hazard_damage' | 'door_unlocked' | 'environment_loaded';
+  label: string;
+  damageApplied?: number;
 }
 
 export interface PlayerHealthSnapshot {
@@ -176,6 +183,10 @@ export interface PlayerProgressionSnapshot {
   equippedLoadout: (WeaponId | null)[];
   weaponUpgrades: import('../constants/weapons').WeaponUpgradesMap;
   weaponUnlockHistory: import('../constants/weapons').WeaponUnlockRecord[];
+  unlockedEnvironmentIds?: import('../constants/environments').EnvironmentId[];
+  unlockedMissionIds?: string[];
+  currentEnvironmentId?: import('../constants/environments').EnvironmentId;
+  missionResults?: Record<string, import('../constants/environments').MissionCompletionRecord>;
 }
 
 export interface AuthUserSummary {

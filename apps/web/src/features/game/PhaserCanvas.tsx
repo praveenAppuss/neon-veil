@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import {
   BRIDGE_EVENT_NAMES,
   SCENE_KEYS,
+  type EnvironmentId,
   type MissionCompletedPayload,
   type SceneKey,
   type SkillLevelsMap,
@@ -20,6 +21,7 @@ import {
   setEngineBooting,
   setEngineError,
   setEngineReady,
+  setEnvironmentEvent,
   setLevelUpEvent,
   setMissionCompleted,
   setMissionFailed,
@@ -31,6 +33,7 @@ import {
 
 interface PhaserCanvasProps {
   initialScene?: SceneKey;
+  initialEnvironmentId?: EnvironmentId;
   initialMissionId?: string;
   initialTotalXp?: number;
   initialSkills?: SkillLevelsMap;
@@ -47,6 +50,7 @@ interface PhaserCanvasProps {
  */
 export function PhaserCanvas({
   initialScene = SCENE_KEYS.MAIN_MENU,
+  initialEnvironmentId,
   initialMissionId,
   initialTotalXp,
   initialSkills,
@@ -59,6 +63,7 @@ export function PhaserCanvas({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const bridgeRef = useRef<GameBridge | null>(null);
   const initialSettingsRef = useRef(useAppSelector((state) => state.settings));
+  const initialEnvironmentIdRef = useRef(initialEnvironmentId);
   const initialMissionIdRef = useRef(initialMissionId);
   const initialTotalXpRef = useRef(initialTotalXp);
   const initialSkillsRef = useRef(initialSkills);
@@ -124,6 +129,9 @@ export function PhaserCanvas({
     const offLevelUp = bridge.on(BRIDGE_EVENT_NAMES.GAME_LEVEL_UP, (payload) => {
       dispatch(setLevelUpEvent(payload));
     });
+    const offEnvEvent = bridge.on(BRIDGE_EVENT_NAMES.GAME_ENVIRONMENT_EVENT, (payload) => {
+      dispatch(setEnvironmentEvent(payload));
+    });
 
     try {
       instance = createNeonVeilGame({
@@ -131,6 +139,7 @@ export function PhaserCanvas({
         bridge,
         initialScene,
         initialSettings: initialSettingsRef.current,
+        initialEnvironmentId: initialEnvironmentIdRef.current,
         initialMissionId: initialMissionIdRef.current,
         initialTotalXp: initialTotalXpRef.current,
         initialSkills: initialSkillsRef.current,
@@ -168,6 +177,7 @@ export function PhaserCanvas({
       offMissionCompleted();
       offMissionFailed();
       offLevelUp();
+      offEnvEvent();
       resizeObserver?.disconnect();
       instance?.destroy();
       bridgeRef.current = null;

@@ -53,6 +53,10 @@ class ProgressionRepository(BaseRepository[PlayerProgression]):
             weapon_upgrades={},
             weapon_unlock_history=default_unlock_history(),
             processed_upgrade_tx_ids=[],
+            current_environment_id="neon_city",
+            unlocked_environment_ids=["neon_city"],
+            unlocked_mission_ids=["mission-01-signal-breach"],
+            mission_results={},
         )
         self.session.add(record)
         self.session.commit()

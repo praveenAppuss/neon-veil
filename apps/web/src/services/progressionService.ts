@@ -1,10 +1,16 @@
 import {
   API_PATHS_PROGRESSION,
+  DEFAULT_ENVIRONMENT_ID,
   DEFAULT_EQUIPPED_LOADOUT,
+  ENVIRONMENT_IDS,
+  STARTER_ENVIRONMENT_IDS,
+  STARTER_MISSION_IDS,
   STARTER_WEAPON_IDS,
   WEAPON_IDS,
   normalizeSkillLevels,
   normalizeWeaponUpgradeLevels,
+  type EnvironmentId,
+  type MissionCompletionRecord,
   type PlayerAttributes,
   type PlayerProgressionSnapshot,
   type SkillId,
@@ -44,6 +50,18 @@ export interface BackendProgressionPayload {
     unlocked_at: string;
     source: string;
   }>;
+  current_environment_id?: string;
+  unlocked_environment_ids?: string[];
+  unlocked_mission_ids?: string[];
+  mission_results?: Record<
+    string,
+    {
+      completions: number;
+      best_xp: number;
+      best_eliminations: number;
+      last_completed_at: string;
+    }
+  >;
 }
 
 export interface RecordMissionCompletionRequest {
@@ -63,6 +81,15 @@ export interface PurchaseWeaponUpgradeRequest {
   weapon_id: WeaponId;
   stat_id: WeaponUpgradeStatId;
   transaction_id: string;
+}
+
+export interface SelectWorldRequest {
+  environment_id: EnvironmentId;
+  mission_id: string;
+}
+
+function isEnvironmentId(value: unknown): value is EnvironmentId {
+  return typeof value === 'string' && (ENVIRONMENT_IDS as readonly string[]).includes(value);
 }
 
 function isWeaponId(value: unknown): value is WeaponId {
@@ -139,7 +166,37 @@ function mapFromBackend(data: BackendProgressionPayload): PlayerProgressionSnaps
     equippedLoadout: rawLoadout,
     weaponUpgrades: mapWeaponUpgrades(data.weapon_upgrades),
     weaponUnlockHistory: unlockHistory,
+    currentEnvironmentId: isEnvironmentId(data.current_environment_id)
+      ? data.current_environment_id
+      : DEFAULT_ENVIRONMENT_ID,
+    unlockedEnvironmentIds: Array.isArray(data.unlocked_environment_ids)
+      ? data.unlocked_environment_ids.filter(isEnvironmentId)
+      : [...STARTER_ENVIRONMENT_IDS],
+    unlockedMissionIds: Array.isArray(data.unlocked_mission_ids)
+      ? data.unlocked_mission_ids.filter((id): id is string => typeof id === 'string')
+      : [...STARTER_MISSION_IDS],
+    missionResults: mapMissionResults(data.mission_results),
   };
+}
+
+function mapMissionResults(
+  raw?: BackendProgressionPayload['mission_results'],
+): Record<string, MissionCompletionRecord> {
+  const mapped: Record<string, MissionCompletionRecord> = {};
+  if (!raw) {
+    return mapped;
+  }
+  for (const [missionId, entry] of Object.entries(raw)) {
+    if (entry && typeof entry === 'object') {
+      mapped[missionId] = {
+        completions: entry.completions ?? 0,
+        bestXp: entry.best_xp ?? 0,
+        bestEliminations: entry.best_eliminations ?? 0,
+        lastCompletedAt: entry.last_completed_at ?? '',
+      };
+    }
+  }
+  return mapped;
 }
 
 export async function fetchBackendProgression(): Promise<PlayerProgressionSnapshot> {
@@ -182,6 +239,16 @@ export async function purchaseWeaponUpgradeOnBackend(
 ): Promise<PlayerProgressionSnapshot> {
   const response = await apiClient.post<BackendProgressionPayload>(
     API_PATHS_PROGRESSION.upgradeWeapon,
+    payload,
+  );
+  return mapFromBackend(response.data);
+}
+
+export async function selectWorldTargetOnBackend(
+  payload: SelectWorldRequest,
+): Promise<PlayerProgressionSnapshot> {
+  const response = await apiClient.post<BackendProgressionPayload>(
+    API_PATHS_PROGRESSION.selectWorld,
     payload,
   );
   return mapFromBackend(response.data);

@@ -1,7 +1,22 @@
 import { useEffect } from 'react';
-import { ArrowLeft, Award, Cpu, Crosshair, Play, RotateCcw, Sliders, Sparkles } from 'lucide-react';
+import {
+  ArrowLeft,
+  Award,
+  Cpu,
+  Crosshair,
+  Globe,
+  Play,
+  RotateCcw,
+  Sliders,
+  Sparkles,
+} from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import { DEFAULT_MISSION_ID, GAME_IDENTITY, WEAPON_IDS } from '@neon-veil/shared';
+import {
+  DEFAULT_MISSION_ID,
+  ENVIRONMENT_CATALOG,
+  GAME_IDENTITY,
+  WEAPON_IDS,
+} from '@neon-veil/shared';
 import { GameViewportLayout } from '../components/layout/GameViewportLayout';
 import { MenuOptionButton } from '../features/menu/MenuOptionButton';
 import {
@@ -79,6 +94,12 @@ export function MainMenuPage() {
               </span>
             </div>
             <div className="mt-1.5 flex items-center justify-between font-mono text-xs">
+              <span className="text-slate-300">Active Sector</span>
+              <span className="text-cyan-300">
+                {ENVIRONMENT_CATALOG[progression.currentEnvironmentId ?? 'neon_city'].name}
+              </span>
+            </div>
+            <div className="mt-1.5 flex items-center justify-between font-mono text-xs">
               <span className="text-slate-300">Arsenal Armory</span>
               <span className="text-purple-300">
                 {progression.ownedWeaponIds.length}/{WEAPON_IDS.length} Weapons ({progression.weaponCredits} CR)
@@ -143,19 +164,28 @@ export function MainMenuPage() {
 
           <MenuOptionButton
             indexLabel="05"
-            label="SETTINGS"
-            description="Adjust audio channels, display mode, and graphics quality."
-            icon={<Sliders className="h-4 w-4" />}
+            label="WORLD MAP"
+            description={`Explore ${progression.unlockedEnvironmentIds?.length ?? 1}/5 sectors and deploy or replay missions.`}
+            icon={<Globe className="h-4 w-4" />}
             accent="violet"
-            onClick={() => navigate('/settings')}
+            onClick={() => navigate('/world')}
           />
 
           <MenuOptionButton
             indexLabel="06"
+            label="SETTINGS"
+            description="Adjust audio channels, display mode, and graphics quality."
+            icon={<Sliders className="h-4 w-4" />}
+            accent="cyan"
+            onClick={() => navigate('/settings')}
+          />
+
+          <MenuOptionButton
+            indexLabel="07"
             label="CREDITS"
             description="View project attribution, developer credit, and stack."
             icon={<Award className="h-4 w-4" />}
-            accent="cyan"
+            accent="violet"
             onClick={() => navigate('/credits')}
           />
         </nav>

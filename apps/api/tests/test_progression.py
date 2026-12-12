@@ -316,3 +316,106 @@ def test_weapon_inventory_equip_unlock_and_upgrade_validation(
     assert restored.json()["equipped_loadout"] == [None, None, "sniper_rail"]
     assert restored.json()["weapon_upgrades"]["sniper_rail"]["damage"] == 1
     assert restored.json()["weapon_credits"] == 335
+
+
+def test_world_environment_unlocks_validation_and_mission_replay(
+    progression_client: TestClient,
+) -> None:
+    reg = progression_client.post(
+        "/api/v1/auth/register",
+        json={
+            "username": "vanguard_zero",
+            "email": "vanguard@neonveil.local",
+            "password": "StrongCyberPassword9!",
+        },
+    )
+    assert reg.status_code == 201
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    # 1. Starter world state
+    initial = progression_client.get("/api/v1/progression", headers=headers)
+    assert initial.status_code == 200
+    init_data = initial.json()
+    assert init_data["current_environment_id"] == "neon_city"
+    assert init_data["unlocked_environment_ids"] == ["neon_city"]
+    assert init_data["unlocked_mission_ids"] == ["mission-01-signal-breach"]
+
+    # 2. Selecting locked environment or completing locked mission fails validation
+    locked_select = progression_client.post(
+        "/api/v1/progression/world/select",
+        json={"environment_id": "underground_sector", "mission_id": "mission-03-sublevel-tap"},
+        headers=headers,
+    )
+    assert locked_select.status_code == 400
+    assert locked_select.json()["error"]["code"] == "ENVIRONMENT_LOCKED"
+
+    locked_complete = progression_client.post(
+        "/api/v1/progression/mission-complete",
+        json={
+            "mission_id": "mission-05-foundry-override",
+            "reward_claim_id": "locked-claim-01",
+            "xp_earned": 500,
+            "enemies_eliminated": 7,
+            "next_mission_id": "mission-07-lab-extraction",
+        },
+        headers=headers,
+    )
+    assert locked_complete.status_code == 400
+    assert locked_complete.json()["error"]["code"] == "MISSION_LOCKED"
+
+    # 3. Complete Mission 01 -> unlocks Mission 02, Underground Sector, and Missions 03 & 04
+    m1_done = progression_client.post(
+        "/api/v1/progression/mission-complete",
+        json={
+            "mission_id": "mission-01-signal-breach",
+            "reward_claim_id": "world-claim-01",
+            "xp_earned": 320,
+            "enemies_eliminated": 6,
+            "next_mission_id": "mission-02-veil-lockdown",
+        },
+        headers=headers,
+    )
+    assert m1_done.status_code == 200
+    m1_data = m1_done.json()
+    assert "underground_sector" in m1_data["unlocked_environment_ids"]
+    assert "mission-02-veil-lockdown" in m1_data["unlocked_mission_ids"]
+    assert "mission-03-sublevel-tap" in m1_data["unlocked_mission_ids"]
+    assert "mission-04-coolant-purge" in m1_data["unlocked_mission_ids"]
+    assert m1_data["mission_results"]["mission-01-signal-breach"]["completions"] == 1
+    assert m1_data["mission_results"]["mission-01-signal-breach"]["best_xp"] == 320
+
+    # 4. Select optional side mission in Underground Sector & verify mismatch rejection
+    mismatch = progression_client.post(
+        "/api/v1/progression/world/select",
+        json={"environment_id": "neon_city", "mission_id": "mission-04-coolant-purge"},
+        headers=headers,
+    )
+    assert mismatch.status_code == 400
+    assert mismatch.json()["error"]["code"] == "MISSION_ENVIRONMENT_MISMATCH"
+
+    selected = progression_client.post(
+        "/api/v1/progression/world/select",
+        json={"environment_id": "underground_sector", "mission_id": "mission-04-coolant-purge"},
+        headers=headers,
+    )
+    assert selected.status_code == 200
+    assert selected.json()["current_environment_id"] == "underground_sector"
+    assert selected.json()["current_mission_id"] == "mission-04-coolant-purge"
+
+    # 5. Replay Mission 01 with higher score and verify replay metrics update
+    replay = progression_client.post(
+        "/api/v1/progression/mission-complete",
+        json={
+            "mission_id": "mission-01-signal-breach",
+            "reward_claim_id": "world-claim-replay-01",
+            "xp_earned": 480,
+            "enemies_eliminated": 9,
+            "next_mission_id": "mission-02-veil-lockdown",
+        },
+        headers=headers,
+    )
+    assert replay.status_code == 200
+    res_m1 = replay.json()["mission_results"]["mission-01-signal-breach"]
+    assert res_m1["completions"] == 2
+    assert res_m1["best_xp"] == 480
+    assert res_m1["best_eliminations"] == 9

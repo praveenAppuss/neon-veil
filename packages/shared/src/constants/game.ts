@@ -36,6 +36,7 @@ export const API_PATHS_PROGRESSION = {
   purchaseUpgrade: '/progression/upgrades',
   equipWeapon: '/progression/weapons/equip',
   upgradeWeapon: '/progression/weapons/upgrades',
+  selectWorld: '/progression/world/select',
 } as const;
 
 export const BRIDGE_EVENT_NAMES = {
@@ -52,6 +53,7 @@ export const BRIDGE_EVENT_NAMES = {
   GAME_MISSION_FAILED: 'game:mission_failed',
   GAME_LEVEL_UP: 'game:level_up',
   GAME_WEAPON_UNLOCKED: 'game:weapon_unlocked',
+  GAME_ENVIRONMENT_EVENT: 'game:environment_event',
   UI_RESIZE_REQUEST: 'ui:resize_request',
   UI_NAVIGATE_SCENE: 'ui:navigate_scene',
   UI_APPLY_SETTINGS: 'ui:apply_settings',
@@ -72,6 +74,7 @@ export const OBJECTIVE_TYPES = [
 export type ObjectiveType = (typeof OBJECTIVE_TYPES)[number];
 
 export const DEFAULT_MISSION_ID = 'mission-01-signal-breach';
+export const DEFAULT_ENVIRONMENT_ID = 'neon_city';
 
 export { WEAPON_IDS, type WeaponId } from './weapons';
 

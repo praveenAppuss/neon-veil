@@ -12,6 +12,7 @@ from app.schemas.progression import (
     ProgressionResponse,
     PurchaseUpgradeRequest,
     PurchaseWeaponUpgradeRequest,
+    SelectWorldRequest,
 )
 from app.services.progression_service import (
     equip_weapon,
@@ -19,6 +20,7 @@ from app.services.progression_service import (
     purchase_skill_upgrade,
     purchase_weapon_upgrade,
     record_mission_completion,
+    select_world,
 )
 
 router = APIRouter(prefix="/progression", tags=["progression"])
@@ -82,3 +84,16 @@ def buy_weapon_upgrade(
     db: Session = Depends(get_db),
 ) -> ProgressionResponse:
     return purchase_weapon_upgrade(db, payload, profile_key=str(claims["sub"]))
+
+
+@router.post(
+    "/world/select",
+    response_model=ProgressionResponse,
+    summary="Validate and select an unlocked environment and mission",
+)
+def choose_world_target(
+    payload: SelectWorldRequest,
+    claims: dict[str, Any] = Depends(get_bearer_token_claims),
+    db: Session = Depends(get_db),
+) -> ProgressionResponse:
+    return select_world(db, payload, profile_key=str(claims["sub"]))

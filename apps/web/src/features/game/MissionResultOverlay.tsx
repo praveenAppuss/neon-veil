@@ -2,6 +2,7 @@ import {
   ArrowRight,
   CheckCircle2,
   Crosshair,
+  Globe,
   Home,
   RotateCcw,
   Skull,
@@ -9,8 +10,10 @@ import {
   Trophy,
 } from 'lucide-react';
 import {
+  ENVIRONMENT_CATALOG,
   GAME_IDENTITY,
   WEAPON_CATALOG,
+  type EnvironmentId,
   type MissionCompletedPayload,
   type MissionFailedPayload,
   type WeaponId,
@@ -22,8 +25,10 @@ interface MissionResultOverlayProps {
   agentLevel: number;
   upgradePoints: number;
   unlockedWeaponIds?: WeaponId[];
+  unlockedEnvironmentIds?: EnvironmentId[];
   onContinueNextMission: (nextMissionId: string) => void;
   onReplayOrRetry: () => void;
+  onOpenWorldMap?: () => void;
   onOpenArsenal?: () => void;
   onOpenSkills: () => void;
   onMainMenu: () => void;
@@ -39,8 +44,10 @@ export function MissionResultOverlay({
   agentLevel,
   upgradePoints,
   unlockedWeaponIds = [],
+  unlockedEnvironmentIds = [],
   onContinueNextMission,
   onReplayOrRetry,
+  onOpenWorldMap,
   onOpenArsenal,
   onOpenSkills,
   onMainMenu,
@@ -135,6 +142,18 @@ export function MissionResultOverlay({
             </div>
           ) : null}
 
+          {unlockedEnvironmentIds.length > 0 ? (
+            <div
+              data-testid="mission-environment-unlock-banner"
+              className="mt-2.5 rounded border border-purple-400/45 bg-purple-950/45 px-4 py-2.5 font-mono text-xs text-purple-100"
+            >
+              <span className="font-bold uppercase tracking-wider text-purple-300">
+                New Sector Unlocked:{' '}
+              </span>
+              {unlockedEnvironmentIds.map((id) => ENVIRONMENT_CATALOG[id].name).join(', ')}
+            </div>
+          ) : null}
+
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
             {completed.nextMissionId ? (
               <button
@@ -155,6 +174,17 @@ export function MissionResultOverlay({
                 <ArrowRight className="h-4 w-4 text-veil-cyan" />
               </button>
             )}
+
+            {onOpenWorldMap ? (
+              <button
+                type="button"
+                onClick={onOpenWorldMap}
+                className="inline-flex items-center justify-center gap-2 rounded border border-emerald-400/50 bg-emerald-500/15 px-4 py-3 font-mono text-xs uppercase tracking-wider text-emerald-200 transition-all hover:border-emerald-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
+              >
+                <Globe className="h-3.5 w-3.5" />
+                <span>World Map</span>
+              </button>
+            ) : null}
 
             {onOpenArsenal ? (
               <button

@@ -2,6 +2,7 @@ import { BRIDGE_EVENT_NAMES, type SceneKey } from '../constants/game';
 import type { SkillLevelsMap } from '../constants/progression';
 import type {
   CombatHudSnapshot,
+  EnvironmentEventPayload,
   GameBootProgress,
   GameDistrictInfo,
   GamePauseState,
@@ -31,6 +32,7 @@ export interface GameToUiEventMap {
   [BRIDGE_EVENT_NAMES.GAME_MISSION_FAILED]: MissionFailedPayload;
   [BRIDGE_EVENT_NAMES.GAME_LEVEL_UP]: LevelUpPayload;
   [BRIDGE_EVENT_NAMES.GAME_WEAPON_UNLOCKED]: WeaponUnlockedPayload;
+  [BRIDGE_EVENT_NAMES.GAME_ENVIRONMENT_EVENT]: EnvironmentEventPayload;
 }
 
 export interface UiToGameEventMap {
