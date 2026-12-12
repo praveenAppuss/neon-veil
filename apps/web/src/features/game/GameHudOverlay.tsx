@@ -11,7 +11,9 @@ import {
 } from 'lucide-react';
 import {
   GAME_IDENTITY,
+  computeLevelProgress,
   type CombatHudSnapshot,
+  type LevelUpPayload,
   type MissionSnapshot,
 } from '@neon-veil/shared';
 
@@ -22,6 +24,8 @@ interface GameHudOverlayProps {
   mission: MissionSnapshot | null;
   playerLevel: number;
   savedTotalXp: number;
+  upgradePoints: number;
+  levelUpEvent: LevelUpPayload | null;
   isPaused: boolean;
   isEnded: boolean;
   onPauseClick: () => void;
@@ -45,6 +49,8 @@ export function GameHudOverlay({
   mission,
   playerLevel,
   savedTotalXp,
+  upgradePoints,
+  levelUpEvent,
   isPaused,
   isEnded,
   onPauseClick,
@@ -53,6 +59,9 @@ export function GameHudOverlay({
   const hpPercent = Math.max(0, Math.min(100, (health.hp / Math.max(1, health.maxHp)) * 100));
   const lowHealth = hpPercent <= 30;
   const effectiveXp = mission ? mission.totalPlayerXp : savedTotalXp;
+  const liveLevelProgress = mission?.levelProgress ?? computeLevelProgress(effectiveXp);
+  const displayLevel = Math.max(playerLevel, liveLevelProgress.level);
+  const xpProgressPercent = Math.min(100, Math.round(liveLevelProgress.progressRatio * 100));
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-4 sm:p-5">
@@ -69,8 +78,24 @@ export function GameHudOverlay({
               <span className="text-veil-cyan">{GAME_IDENTITY.shortTitle}</span>
               <span data-testid="hud-player-xp" className="inline-flex items-center gap-1 text-purple-300">
                 <Sparkles className="h-3 w-3" />
-                LVL {playerLevel} // {effectiveXp} XP
+                LVL {displayLevel} // {effectiveXp} XP
               </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[9px] text-veil-muted">
+              <span>
+                Next Lvl: {liveLevelProgress.currentLevelXp}/{liveLevelProgress.xpForNextLevel}
+              </span>
+              {upgradePoints > 0 ? (
+                <span className="rounded border border-purple-400/40 bg-purple-500/20 px-1.5 py-0.5 text-purple-200">
+                  {upgradePoints} PT READY
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-slate-800/90">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-purple-400 to-cyan-400 transition-all duration-200"
+                style={{ width: `${xpProgressPercent}%` }}
+              />
             </div>
             <h2 className="mt-0.5 font-display text-base font-bold uppercase tracking-[0.14em] text-white sm:text-lg">
               {districtName}
@@ -143,21 +168,38 @@ export function GameHudOverlay({
           ) : null}
         </div>
 
-        {/* Center Notification Banner */}
-        {mission?.latestNotification ? (
-          <div
-            key={mission.latestNotification.id}
-            data-testid="hud-mission-notification"
-            className={`nv-screen-enter hidden rounded border px-4 py-2 text-center font-mono backdrop-blur-md md:block ${
-              NOTIF_TONE_CLASSES[mission.latestNotification.tone]
-            }`}
-          >
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em]">
-              {mission.latestNotification.title}
-            </p>
-            <p className="text-xs text-white/90">{mission.latestNotification.message}</p>
-          </div>
-        ) : null}
+        {/* Center Notification & Level-Up Banner */}
+        <div className="flex flex-col items-center gap-2">
+          {levelUpEvent ? (
+            <div
+              data-testid="hud-level-up-banner"
+              className="nv-skill-unlock rounded border border-purple-300/75 bg-purple-950/85 px-5 py-2 text-center font-mono shadow-neon-violet backdrop-blur-md"
+            >
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-cyan-300">
+                Level Up // Rank {levelUpEvent.newLevel}
+              </p>
+              <p className="text-xs font-semibold text-white">
+                +{levelUpEvent.upgradePointsGained} Skill Upgrade Point
+                {levelUpEvent.upgradePointsGained > 1 ? 's' : ''} Earned
+              </p>
+            </div>
+          ) : null}
+
+          {mission?.latestNotification ? (
+            <div
+              key={mission.latestNotification.id}
+              data-testid="hud-mission-notification"
+              className={`nv-screen-enter hidden rounded border px-4 py-2 text-center font-mono backdrop-blur-md md:block ${
+                NOTIF_TONE_CLASSES[mission.latestNotification.tone]
+              }`}
+            >
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em]">
+                {mission.latestNotification.title}
+              </p>
+              <p className="text-xs text-white/90">{mission.latestNotification.message}</p>
+            </div>
+          ) : null}
+        </div>
 
         {/* Right Column: Wave Info, Nearby Threats, Pause */}
         <div className="flex flex-wrap items-center gap-2.5">
