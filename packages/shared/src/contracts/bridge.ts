@@ -2,6 +2,8 @@ import { BRIDGE_EVENT_NAMES, type SceneKey } from '../constants/game';
 import type { MusicTrackId } from '../constants/audio';
 import type { SkillLevelsMap } from '../constants/progression';
 import type {
+  BossDefeatedPayload,
+  BossHudSnapshot,
   CombatHudSnapshot,
   EnvironmentEventPayload,
   GameBootProgress,
@@ -34,6 +36,8 @@ export interface GameToUiEventMap {
   [BRIDGE_EVENT_NAMES.GAME_LEVEL_UP]: LevelUpPayload;
   [BRIDGE_EVENT_NAMES.GAME_WEAPON_UNLOCKED]: WeaponUnlockedPayload;
   [BRIDGE_EVENT_NAMES.GAME_ENVIRONMENT_EVENT]: EnvironmentEventPayload;
+  [BRIDGE_EVENT_NAMES.GAME_BOSS_UPDATED]: BossHudSnapshot | null;
+  [BRIDGE_EVENT_NAMES.GAME_BOSS_DEFEATED]: BossDefeatedPayload;
 }
 
 export interface UiToGameEventMap {

@@ -1,6 +1,7 @@
 export * from './constants/identity';
 export * from './constants/game';
 export * from './constants/audio';
+export * from './constants/bosses';
 export * from './audio/AudioManager';
 export * from './constants/environments';
 export * from './constants/weapons';

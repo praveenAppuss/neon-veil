@@ -54,6 +54,8 @@ export const BRIDGE_EVENT_NAMES = {
   GAME_LEVEL_UP: 'game:level_up',
   GAME_WEAPON_UNLOCKED: 'game:weapon_unlocked',
   GAME_ENVIRONMENT_EVENT: 'game:environment_event',
+  GAME_BOSS_UPDATED: 'game:boss_updated',
+  GAME_BOSS_DEFEATED: 'game:boss_defeated',
   UI_RESIZE_REQUEST: 'ui:resize_request',
   UI_NAVIGATE_SCENE: 'ui:navigate_scene',
   UI_APPLY_SETTINGS: 'ui:apply_settings',
@@ -71,6 +73,7 @@ export const OBJECTIVE_TYPES = [
   'reach_location',
   'collect_items',
   'activate_points',
+  'defeat_boss',
 ] as const;
 export type ObjectiveType = (typeof OBJECTIVE_TYPES)[number];
 

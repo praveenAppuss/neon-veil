@@ -1,3 +1,4 @@
+import type { BossId, BossPhaseNumber } from '../constants/bosses';
 import type { GraphicsQuality, ObjectiveType, SceneKey, WeaponId } from '../constants/game';
 import type { LevelProgressInfo, PlayerAttributes, SkillLevelsMap } from '../constants/progression';
 
@@ -64,10 +65,33 @@ export interface EnemySummarySnapshot {
   defeatedCount: number;
 }
 
+export interface BossHudSnapshot {
+  bossId: BossId;
+  name: string;
+  codename: string;
+  hp: number;
+  maxHp: number;
+  hpPercent: number;
+  phase: BossPhaseNumber;
+  phaseLabel: string;
+  shieldActive: boolean;
+  vulnerable: boolean;
+  activeTelegraph: string | null;
+  defeated: boolean;
+}
+
+export interface BossDefeatedPayload {
+  bossId: BossId;
+  bossName: string;
+  xpBonus: number;
+  creditsBonus: number;
+}
+
 export interface CombatHudSnapshot {
   health: PlayerHealthSnapshot;
   weapon: WeaponStatusSnapshot;
   enemies: EnemySummarySnapshot;
+  boss?: BossHudSnapshot | null;
 }
 
 export interface PlayerDeathPayload {
@@ -137,6 +161,7 @@ export interface MissionCompletedPayload {
   rewardClaimId: string;
   weaponCreditsEarned?: number;
   unlockedWeaponIds?: WeaponId[];
+  bossDefeatedId?: BossId;
 }
 
 export interface WeaponUnlockedPayload {
@@ -187,6 +212,7 @@ export interface PlayerProgressionSnapshot {
   unlockedMissionIds?: string[];
   currentEnvironmentId?: import('../constants/environments').EnvironmentId;
   missionResults?: Record<string, import('../constants/environments').MissionCompletionRecord>;
+  defeatedBossIds?: BossId[];
 }
 
 export interface AuthUserSummary {

@@ -595,6 +595,25 @@ export class AudioManager {
       case 'alarm_warning':
         triggerTone(660, 440, 0.24, 'square', 0.2);
         break;
+      case 'boss_intro':
+        triggerTone(140, 58, 0.55, 'sawtooth', 0.3);
+        triggerNoise(320, 0.4, 0.22);
+        break;
+      case 'boss_phase':
+        triggerTone(220, 660, 0.38, 'sawtooth', 0.26);
+        triggerNoise(900, 0.22, 0.2);
+        break;
+      case 'boss_attack':
+        triggerTone(340, 95, 0.22, 'square', 0.24);
+        triggerNoise(780, 0.14, 0.22);
+        break;
+      case 'boss_shield':
+        triggerTone(320, 640, 0.28, 'sine', 0.2);
+        break;
+      case 'boss_defeat':
+        triggerTone(280, 42, 0.72, 'sawtooth', 0.34);
+        triggerNoise(460, 0.45, 0.34);
+        break;
       case 'ui_hover':
         triggerTone(680, 740, 0.035, 'sine', 0.07);
         break;
