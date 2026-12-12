@@ -3,7 +3,7 @@ import { ENEMY_ARCHETYPES } from '../src/config/enemies';
 import { MISSION_CATALOG, getMissionConfig } from '../src/config/missions';
 import { MissionManager, computeLevelFromXp } from '../src/systems/MissionManager';
 import { WaveManager } from '../src/systems/WaveManager';
-import { getDistrictColliders } from '../src/world/forgottenDistrictMap';
+import { getEnvironmentColliders } from '../src/world/environments';
 
 describe('MissionManager and all 5 objective types', () => {
   it('initializes mission metadata, tracks all 5 objective types, and computes rewards on completion', () => {
@@ -123,9 +123,8 @@ describe('WaveManager progression', () => {
 
 describe('Mission spatial placements', () => {
   it('places all collectibles, activation points, and wave spawns clear of solid colliders', () => {
-    const colliders = getDistrictColliders();
-
     for (const mission of Object.values(MISSION_CATALOG)) {
+      const colliders = getEnvironmentColliders(mission.environmentId);
       for (const item of mission.collectibles) {
         for (const box of colliders) {
           const overlaps =
@@ -157,7 +156,10 @@ describe('Mission spatial placements', () => {
               enemy.x - cfg.bodyRadius < box.x + box.width &&
               enemy.y + cfg.bodyRadius > box.y &&
               enemy.y - cfg.bodyRadius < box.y + box.height;
-            expect(overlaps).toBe(false);
+            expect(
+              overlaps,
+              `${mission.id} wave ${wave.waveNumber} ${enemy.archetype} (${enemy.x},${enemy.y}) overlaps ${box.id}`,
+            ).toBe(false);
           }
         }
       }
