@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ArrowLeft, Play, Sparkles } from 'lucide-react';
+import { ArrowLeft, Globe, Play, Sparkles } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { GAME_IDENTITY, type WeaponId, type WeaponUpgradeStatId } from '@neon-veil/shared';
 import { GameViewportLayout } from '../components/layout/GameViewportLayout';
@@ -51,6 +51,14 @@ export function ArsenalPage() {
           </Link>
 
           <div className="flex items-center gap-2.5">
+            <Link
+              to="/world"
+              className="inline-flex items-center gap-1.5 rounded border border-emerald-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-emerald-200 transition-colors hover:border-emerald-300"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span>World Map</span>
+            </Link>
+
             <Link
               to="/progression"
               className="inline-flex items-center gap-1.5 rounded border border-purple-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-purple-200 transition-colors hover:border-purple-300"

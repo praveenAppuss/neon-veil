@@ -3,6 +3,7 @@ import {
   DISTRICT_METADATA,
   SCENE_KEYS,
   type CombatHudSnapshot,
+  type EnvironmentEventPayload,
   type GameDistrictInfo,
   type GameEngineStatus,
   type LevelUpPayload,
@@ -51,6 +52,7 @@ export interface GameShellState {
   missionCompleted: MissionCompletedPayload | null;
   missionFailed: MissionFailedPayload | null;
   levelUpEvent: LevelUpPayload | null;
+  environmentEvent: EnvironmentEventPayload | null;
 }
 
 const initialState: GameShellState = {
@@ -67,6 +69,7 @@ const initialState: GameShellState = {
   missionCompleted: null,
   missionFailed: null,
   levelUpEvent: null,
+  environmentEvent: null,
 };
 
 export const gameShellSlice = createSlice({
@@ -137,6 +140,9 @@ export const gameShellSlice = createSlice({
     setLevelUpEvent(state, action: PayloadAction<LevelUpPayload>) {
       state.levelUpEvent = action.payload;
     },
+    setEnvironmentEvent(state, action: PayloadAction<EnvironmentEventPayload | null>) {
+      state.environmentEvent = action.payload;
+    },
     clearLevelUpEvent(state) {
       state.levelUpEvent = null;
     },
@@ -168,6 +174,7 @@ export const {
   setMissionCompleted,
   setMissionFailed,
   setLevelUpEvent,
+  setEnvironmentEvent,
   clearLevelUpEvent,
   clearPlayerDeath,
   resetEngineState,

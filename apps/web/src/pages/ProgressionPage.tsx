@@ -3,6 +3,7 @@ import {
   ArrowLeft,
   Award,
   Crosshair,
+  Globe,
   LogIn,
   LogOut,
   Play,
@@ -68,6 +69,14 @@ export function ProgressionPage() {
           </Link>
 
           <div className="flex items-center gap-2.5">
+            <Link
+              to="/world"
+              className="inline-flex items-center gap-1.5 rounded border border-emerald-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-emerald-200 transition-colors hover:border-emerald-300"
+            >
+              <Globe className="h-3.5 w-3.5" />
+              <span>World Map</span>
+            </Link>
+
             <Link
               to="/arsenal"
               className="inline-flex items-center gap-1.5 rounded border border-cyan-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-cyan-200 transition-colors hover:border-cyan-300"

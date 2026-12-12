@@ -15,6 +15,7 @@ import {
   WEAPON_RARITY_META,
   computeLevelProgress,
   type CombatHudSnapshot,
+  type EnvironmentEventPayload,
   type LevelUpPayload,
   type MissionSnapshot,
 } from '@neon-veil/shared';
@@ -28,6 +29,7 @@ interface GameHudOverlayProps {
   savedTotalXp: number;
   upgradePoints: number;
   levelUpEvent: LevelUpPayload | null;
+  environmentEvent?: EnvironmentEventPayload | null;
   isPaused: boolean;
   isEnded: boolean;
   onPauseClick: () => void;
@@ -53,6 +55,7 @@ export function GameHudOverlay({
   savedTotalXp,
   upgradePoints,
   levelUpEvent,
+  environmentEvent = null,
   isPaused,
   isEnded,
   onPauseClick,
@@ -201,6 +204,21 @@ export function GameHudOverlay({
                 {mission.latestNotification.title}
               </p>
               <p className="text-xs text-white/90">{mission.latestNotification.message}</p>
+            </div>
+          ) : null}
+
+          {environmentEvent && environmentEvent.kind !== 'environment_loaded' ? (
+            <div
+              data-testid="hud-environment-event"
+              className={`rounded border px-3.5 py-1.5 text-center font-mono text-[11px] backdrop-blur-md ${
+                environmentEvent.kind === 'hazard_damage'
+                  ? 'border-rose-400/60 bg-rose-950/75 text-rose-200'
+                  : 'border-emerald-400/60 bg-emerald-950/75 text-emerald-200'
+              }`}
+            >
+              {environmentEvent.kind === 'hazard_damage'
+                ? `HAZARD: ${environmentEvent.label} (-${environmentEvent.damageApplied ?? 0} HP)`
+                : `SECURITY OVERRIDE: ${environmentEvent.label} OPEN`}
             </div>
           ) : null}
         </div>

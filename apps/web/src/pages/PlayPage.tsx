@@ -37,6 +37,7 @@ export function PlayPage() {
     missionCompleted,
     missionFailed,
     levelUpEvent,
+    environmentEvent,
   } = useAppSelector((state) => state.gameShell);
   const progression = useAppSelector((state) => state.progression);
 
@@ -109,6 +110,7 @@ export function PlayPage() {
     <div className="relative h-screen w-screen overflow-hidden bg-[#05070C]">
       <PhaserCanvas
         initialScene={SCENE_KEYS.FORGOTTEN_DISTRICT}
+        initialEnvironmentId={progression.currentEnvironmentId}
         initialMissionId={progression.currentMissionId}
         initialTotalXp={progression.totalXp}
         initialSkills={progression.skillLevels}
@@ -128,6 +130,7 @@ export function PlayPage() {
         savedTotalXp={progression.totalXp}
         upgradePoints={progression.upgradePoints}
         levelUpEvent={levelUpEvent}
+        environmentEvent={environmentEvent}
         isPaused={isPaused}
         isEnded={isEnded}
         onPauseClick={handlePause}
@@ -148,8 +151,10 @@ export function PlayPage() {
           agentLevel={progression.level}
           upgradePoints={progression.upgradePoints}
           unlockedWeaponIds={progression.lastUnlockedWeaponIds}
+          unlockedEnvironmentIds={progression.lastUnlockedEnvironmentIds}
           onContinueNextMission={handleContinueNextMission}
           onReplayOrRetry={handleReplayOrRetry}
+          onOpenWorldMap={() => navigate('/world')}
           onOpenArsenal={() => navigate('/arsenal')}
           onOpenSkills={() => navigate('/progression')}
           onMainMenu={handleMainMenu}

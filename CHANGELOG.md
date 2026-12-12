@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 9 — World Exploration, Multiple Missions & Environment System
+- Implemented shared multi-environment & 10-mission progression catalog (`ENVIRONMENT_CATALOG`, `WORLD_MISSION_METADATA`, `evaluateEnvironmentUnlocks`, `evaluateMissionUnlocks`) spanning 5 distinct cyberpunk environments (**Neon City**, **Underground Sector**, **Abandoned Industrial Zone**, **Cyber Research Facility**, **Rooftop District**).
+- Built reusable `EnvironmentManager`, parameterized `EnvironmentRenderer`, environment-tuned `AtmosphereSystem` weather (`rain`, `spores`, `embers`, `data_motes`, `high_wind`), interactive security bulkhead doors, and timed hazard zones inside `@neon-veil/game` (`ForgottenDistrictScene`), expanding `MISSION_CATALOG` from 2 to 10 playable campaign and optional side-op missions.
+- Extended `apps/api` (`PlayerProgression` + Alembic migration `20261212_0004`, `world_progression.py`, JWT-protected `POST /api/v1/progression/world/select`) to persist and validate unlocked environments, unlocked missions, completion/replay history (`mission_results`), and unauthorized locked mission protection.
+- Built futuristic tactical `WorldCommandMap`, `EnvironmentSvgPreview`, `WorldMapPage` (`/world`), Main Menu World Map entry, HUD environmental event banners, and Mission Result sector-unlock notifications.
+- Added comprehensive Vitest (`worldEnvironments.test.ts`, `WorldMapFlow.test.tsx`) and Pytest (`test_world_environment_unlocks_validation_and_mission_replay`) suites.
+
 ### Stage 8 — Inventory, Weapon Collection & Weapon Upgrade System
 - Implemented centralized weapon catalog (`WEAPON_CATALOG` across 8 fictional weapons in 6 categories: Pistol, SMG, Shotgun, Assault Rifle, Sniper Rifle, Special) and 5 rarity classifications (`common`, `uncommon`, `rare`, `epic`, `legendary`) in `@neon-veil/shared`.
 - Implemented 6-channel weapon calibration upgrades (`damage`, `fire_rate`, `magazine`, `reload_speed`, `accuracy`, `recoil_control`) with progressive Weapon Credit costs, Rank 4+ prerequisites, `computeEffectiveWeaponStats`, and mission/XP/level-based `evaluateWeaponUnlocks`.
