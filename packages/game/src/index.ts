@@ -26,7 +26,12 @@ export { DamageSystem, type CombatTargetKind } from './systems/DamageSystem';
 export { ProjectileSystem } from './systems/ProjectileSystem';
 export { EnemyAISystem } from './systems/EnemyAISystem';
 export { CombatVfxSystem } from './systems/CombatVfxSystem';
-export { CombatAudioSystem, type CombatAudioCue } from './systems/CombatAudioSystem';
+export { AudioManager, audioManager, type SfxEventRecord } from './systems/AudioManager';
+export {
+  CombatAudioSystem,
+  type CombatAudioCue,
+  type CombatAudioEvent,
+} from './systems/CombatAudioSystem';
 export { PlayerStatsSystem } from './systems/PlayerStatsSystem';
 export { MissionManager, computeLevelFromXp } from './systems/MissionManager';
 export { WaveManager, type WaveManagerCallbacks } from './systems/WaveManager';
