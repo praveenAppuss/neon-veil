@@ -32,14 +32,18 @@ export class EnemyAISystem {
     projectiles: ProjectileSystem,
     vfx: CombatVfxSystem,
     audio: CombatAudioSystem,
-    options?: { spawnInitialUnits?: boolean; onEnemyDefeated?: () => void },
+    options?: {
+      spawnInitialUnits?: boolean;
+      obstacles?: readonly RectArea[];
+      onEnemyDefeated?: () => void;
+    },
   ) {
     this.scene = scene;
     this.projectiles = projectiles;
     this.vfx = vfx;
     this.audio = audio;
     this.onEnemyDefeated = options?.onEnemyDefeated;
-    this.obstacles = getDistrictColliders();
+    this.obstacles = options?.obstacles ?? getDistrictColliders();
     this.group = scene.physics.add.group({ runChildUpdate: false });
 
     if (options?.spawnInitialUnits !== false) {
@@ -114,11 +118,17 @@ export class EnemyAISystem {
         continue;
       }
 
+      if (!enemy.alerted) {
+        this.audio.trigger('enemy_alert');
+      }
       enemy.alerted = true;
       const angleToPlayer = Math.atan2(playerY - ey, playerX - ex);
       enemy.setFacingAngle(angleToPlayer);
 
       if (nextState === 'chase') {
+        if (dist <= 320) {
+          this.audio.trigger('enemy_move');
+        }
         this.moveTowards(enemy, playerX, playerY, enemy.config.moveSpeed);
       } else if (nextState === 'retreat') {
         // Cyber Soldier & ranged units back up to maintain attack distance.

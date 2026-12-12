@@ -1,16 +1,30 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, Maximize2, Minimize2, Monitor, RotateCcw, Volume2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Maximize2,
+  Minimize2,
+  Monitor,
+  Power,
+  RotateCcw,
+  Sparkles,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { GRAPHICS_QUALITY_OPTIONS, type GraphicsQuality } from '@neon-veil/shared';
 import { NeonButton } from '../../components/ui/NeonButton';
 import { useAppDispatch, useAppSelector } from '../../hooks/storeHooks';
 import { audioFeedback } from '../../services/audioFeedback';
 import {
   resetSettings,
+  setAmbientVolume,
+  setAudioEnabled,
   setFullscreenPreferred,
   setGraphicsQuality,
   setMasterVolume,
   setMusicVolume,
+  setReducedMotion,
   setSfxVolume,
+  toggleMuted,
 } from './settingsSlice';
 
 interface SettingsPanelProps {
@@ -21,12 +35,13 @@ interface VolumeSliderProps {
   id: string;
   label: string;
   value: number;
+  disabled?: boolean;
   onChange: (value: number) => void;
 }
 
-function VolumeSlider({ id, label, value, onChange }: VolumeSliderProps) {
+function VolumeSlider({ id, label, value, disabled = false, onChange }: VolumeSliderProps) {
   return (
-    <div className="space-y-2">
+    <div className={`space-y-2 ${disabled ? 'opacity-50' : ''}`}>
       <div className="flex items-center justify-between font-mono text-xs">
         <label htmlFor={id} className="uppercase tracking-wider text-slate-200">
           {label}
@@ -39,8 +54,9 @@ function VolumeSlider({ id, label, value, onChange }: VolumeSliderProps) {
         min={0}
         max={100}
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-800 accent-cyan-400"
+        className="h-2 w-full cursor-pointer appearance-none rounded-lg bg-slate-800 accent-cyan-400 disabled:cursor-not-allowed"
       />
     </div>
   );
@@ -122,29 +138,86 @@ export function SettingsPanel({ onBack }: SettingsPanelProps) {
 
         <div className="mt-6 grid gap-6 md:grid-cols-2">
           {/* Audio controls */}
-          <div className="space-y-5 rounded border border-white/10 bg-veil-surface/65 p-5">
-            <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-veil-cyan">
-              <Volume2 className="h-4 w-4" />
-              <span>Audio Channels</span>
+          <div className="space-y-4 rounded border border-white/10 bg-veil-surface/65 p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 font-mono text-xs uppercase tracking-wider text-veil-cyan">
+                {settings.muted || settings.audioEnabled === false ? (
+                  <VolumeX className="h-4 w-4 text-rose-300" />
+                ) : (
+                  <Volume2 className="h-4 w-4" />
+                )}
+                <span>Audio Engine</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="toggle-mute-button"
+                  aria-pressed={Boolean(settings.muted)}
+                  onClick={() => {
+                    dispatch(toggleMuted());
+                    audioFeedback.triggerConfirm();
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors ${
+                    settings.muted
+                      ? 'border-rose-400/60 bg-rose-500/20 text-rose-200'
+                      : 'border-cyan-400/40 bg-cyan-500/15 text-cyan-200 hover:border-cyan-300'
+                  }`}
+                >
+                  {settings.muted ? <VolumeX className="h-3 w-3" /> : <Volume2 className="h-3 w-3" />}
+                  <span>{settings.muted ? 'Muted' : 'Mute'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="toggle-audio-enabled"
+                  aria-pressed={settings.audioEnabled !== false}
+                  onClick={() => {
+                    const nextEnabled = settings.audioEnabled === false;
+                    dispatch(setAudioEnabled(nextEnabled));
+                    if (nextEnabled) {
+                      audioFeedback.triggerConfirm();
+                    }
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded border px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider transition-colors ${
+                    settings.audioEnabled !== false
+                      ? 'border-emerald-400/55 bg-emerald-500/20 text-emerald-200'
+                      : 'border-slate-500 bg-slate-800/70 text-slate-300'
+                  }`}
+                >
+                  <Power className="h-3 w-3" />
+                  <span>{settings.audioEnabled !== false ? 'Audio On' : 'Audio Off'}</span>
+                </button>
+              </div>
             </div>
 
             <VolumeSlider
               id="master-volume"
               label="Master Volume"
               value={settings.masterVolume}
+              disabled={settings.audioEnabled === false}
               onChange={(val) => dispatch(setMasterVolume(val))}
             />
             <VolumeSlider
               id="music-volume"
               label="Music Volume"
               value={settings.musicVolume}
+              disabled={settings.audioEnabled === false}
               onChange={(val) => dispatch(setMusicVolume(val))}
             />
             <VolumeSlider
               id="sfx-volume"
               label="Sound Effects Volume"
               value={settings.sfxVolume}
+              disabled={settings.audioEnabled === false}
               onChange={(val) => dispatch(setSfxVolume(val))}
+            />
+            <VolumeSlider
+              id="ambient-volume"
+              label="Ambient Volume"
+              value={settings.ambientVolume ?? 65}
+              disabled={settings.audioEnabled === false}
+              onChange={(val) => dispatch(setAmbientVolume(val))}
             />
           </div>
 
@@ -226,12 +299,43 @@ export function SettingsPanel({ onBack }: SettingsPanelProps) {
                 <p className="font-mono text-[11px] text-rose-300">{fullscreenNote}</p>
               ) : null}
             </div>
+
+            <div className="space-y-2 border-t border-white/10 pt-4">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="font-mono text-xs uppercase tracking-wider text-slate-200">
+                    Reduced Motion
+                  </p>
+                  <p className="text-[11px] text-veil-muted">
+                    Dampens screen shake, flashes, and ambient CSS motion.
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  data-testid="toggle-reduced-motion"
+                  aria-pressed={Boolean(settings.reducedMotion)}
+                  onClick={() => {
+                    audioFeedback.triggerConfirm();
+                    dispatch(setReducedMotion(!settings.reducedMotion));
+                  }}
+                  className={`inline-flex items-center gap-1.5 rounded border px-3 py-1.5 font-mono text-xs uppercase tracking-wider transition-colors ${
+                    settings.reducedMotion
+                      ? 'border-cyan-300/75 bg-cyan-500/20 text-cyan-100'
+                      : 'border-white/15 bg-veil-charcoal/70 text-veil-muted hover:border-white/30'
+                  }`}
+                >
+                  <Sparkles className="h-3.5 w-3.5" />
+                  <span>{settings.reducedMotion ? 'Reduced' : 'Full FX'}</span>
+                </button>
+              </div>
+            </div>
           </div>
         </div>
 
         <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-5">
           <p className="font-mono text-[11px] text-veil-muted">
-            Preferences save locally and emit via GameBridge when Phaser audio/shaders are wired.
+            Audio &amp; visual settings persist locally and apply immediately across UI and Phaser.
           </p>
           <NeonButton variant="primary" onClick={onBack}>
             <ArrowLeft className="h-3.5 w-3.5" />

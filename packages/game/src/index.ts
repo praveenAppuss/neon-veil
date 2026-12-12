@@ -17,6 +17,7 @@ export {
   type MovementVector,
 } from './systems/InputController';
 export { CameraController, type CameraBoundsConfig } from './systems/CameraController';
+export { EnvironmentManager } from './systems/EnvironmentManager';
 export { AtmosphereSystem } from './systems/AtmosphereSystem';
 export { CombatSystem } from './systems/CombatSystem';
 export { WeaponSystem } from './systems/WeaponSystem';
@@ -25,7 +26,13 @@ export { DamageSystem, type CombatTargetKind } from './systems/DamageSystem';
 export { ProjectileSystem } from './systems/ProjectileSystem';
 export { EnemyAISystem } from './systems/EnemyAISystem';
 export { CombatVfxSystem } from './systems/CombatVfxSystem';
-export { CombatAudioSystem, type CombatAudioCue } from './systems/CombatAudioSystem';
+export { AudioManager, audioManager, type SfxEventRecord } from './systems/AudioManager';
+export {
+  CombatAudioSystem,
+  type CombatAudioCue,
+  type CombatAudioEvent,
+} from './systems/CombatAudioSystem';
+export { PlayerStatsSystem } from './systems/PlayerStatsSystem';
 export { MissionManager, computeLevelFromXp } from './systems/MissionManager';
 export { WaveManager, type WaveManagerCallbacks } from './systems/WaveManager';
 export { MissionInteractables } from './entities/MissionInteractables';
@@ -36,7 +43,13 @@ export {
   type MissionWaveConfig,
   type MissionObjectiveConfig,
 } from './config/missions';
-export { WEAPON_CONFIGS, WEAPON_SLOT_MAP, type WeaponConfig } from './config/weapons';
+export {
+  WEAPON_CONFIGS,
+  WEAPON_SLOT_MAP,
+  buildWeaponConfig,
+  accuracyToSpreadRad,
+  type WeaponConfig,
+} from './config/weapons';
 export {
   ENEMY_ARCHETYPES,
   FORGOTTEN_DISTRICT_ENEMY_SPAWNS,
@@ -57,3 +70,14 @@ export {
   type BuildingBlock,
   type ObstacleProp,
 } from './world/forgottenDistrictMap';
+export {
+  ENVIRONMENT_MAPS,
+  getEnvironmentMap,
+  getEnvironmentColliders,
+  clampToEnvironmentBounds,
+  isPointInRect,
+  type EnvironmentMapConfig,
+  type EnvironmentVisualTheme,
+  type HazardZoneSpec,
+  type SecurityDoorSpec,
+} from './world/environments';

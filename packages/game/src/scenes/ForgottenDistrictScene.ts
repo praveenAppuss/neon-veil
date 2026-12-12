@@ -2,21 +2,22 @@ import Phaser from 'phaser';
 import {
   BRIDGE_EVENT_NAMES,
   DEFAULT_MISSION_ID,
-  DISTRICT_METADATA,
   SCENE_KEYS,
+  type EnvironmentId,
   type GameSettings,
+  type SkillLevelsMap,
 } from '@neon-veil/shared';
 import type { GameBridge } from '../bridge/GameBridge';
 import { MissionInteractables } from '../entities/MissionInteractables';
 import { PlayerCharacter } from '../entities/PlayerCharacter';
 import { AtmosphereSystem } from '../systems/AtmosphereSystem';
+import { audioManager } from '../systems/AudioManager';
 import { CameraController } from '../systems/CameraController';
 import { CombatSystem } from '../systems/CombatSystem';
+import { EnvironmentManager } from '../systems/EnvironmentManager';
 import { InputController } from '../systems/InputController';
 import { MissionManager } from '../systems/MissionManager';
 import { WaveManager } from '../systems/WaveManager';
-import { buildForgottenDistrictWorld } from '../world/ForgottenDistrictRenderer';
-import { FORGOTTEN_DISTRICT_MAP } from '../world/forgottenDistrictMap';
 
 /**
  * First playable cyberpunk district scene: THE FORGOTTEN DISTRICT.
@@ -25,6 +26,7 @@ import { FORGOTTEN_DISTRICT_MAP } from '../world/forgottenDistrictMap';
  */
 export class ForgottenDistrictScene extends Phaser.Scene {
   private bridge?: GameBridge;
+  private environmentManager?: EnvironmentManager;
   private player?: PlayerCharacter;
   private inputController?: InputController;
   private cameraController?: CameraController;
@@ -48,13 +50,29 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     const settings = this.registry.get('settings') as GameSettings | undefined;
     const missionId = (this.registry.get('initialMissionId') as string | undefined) ?? DEFAULT_MISSION_ID;
     const priorXp = (this.registry.get('initialTotalXp') as number | undefined) ?? 0;
+    const initialSkills = this.registry.get('initialSkills') as SkillLevelsMap | undefined;
+    const initialLoadout = this.registry.get('initialLoadout') as
+      | (import('@neon-veil/shared').WeaponId | null)[]
+      | undefined;
+    const initialWeaponUpgrades = this.registry.get('initialWeaponUpgrades') as
+      | import('@neon-veil/shared').WeaponUpgradesMap
+      | undefined;
 
-    const { worldWidth, worldHeight, playerSpawn } = FORGOTTEN_DISTRICT_MAP;
+    this.missionManager = new MissionManager(missionId, priorXp);
+    const missionConfig = this.missionManager.getConfig();
+    const environmentId =
+      missionConfig.environmentId ??
+      (this.registry.get('initialEnvironmentId') as EnvironmentId | undefined);
+
+    this.environmentManager = new EnvironmentManager(this, environmentId, this.bridge);
+    const envConfig = this.environmentManager.getConfig();
+    const { worldWidth, worldHeight, playerSpawn } = envConfig;
+
     this.physics.world.setBounds(0, 0, worldWidth, worldHeight);
     this.physics.world.resume();
     this.tweens.resumeAll();
 
-    const colliders = buildForgottenDistrictWorld(this);
+    const colliders = this.environmentManager.getColliderGroup();
 
     this.player = new PlayerCharacter(this, playerSpawn.x, playerSpawn.y);
     this.physics.add.collider(this.player.container, colliders);
@@ -64,10 +82,11 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       worldWidth,
       worldHeight,
     });
-    this.atmosphere = new AtmosphereSystem(this, settings?.graphicsQuality ?? 'high');
-
-    this.missionManager = new MissionManager(missionId, priorXp);
-    const missionConfig = this.missionManager.getConfig();
+    this.atmosphere = new AtmosphereSystem(
+      this,
+      settings?.graphicsQuality ?? 'high',
+      envConfig,
+    );
 
     this.combatSystem = new CombatSystem(
       this,
@@ -78,6 +97,10 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       settings,
       {
         spawnInitialEnemies: false,
+        obstacles: this.environmentManager.getStaticObstacles(),
+        initialSkills,
+        initialLoadout,
+        initialWeaponUpgrades,
         onEnemyDefeated: () => {
           this.handleEnemyDefeated();
         },
@@ -86,6 +109,20 @@ export class ForgottenDistrictScene extends Phaser.Scene {
         },
       },
     );
+    this.environmentManager.setVfxSystem(this.combatSystem.vfxSystem);
+
+    if (settings) {
+      audioManager.applySettings(settings);
+    }
+    audioManager.startAmbient(envConfig.id);
+    audioManager.transitionMusic('gameplay', 420);
+
+    this.input.once('pointerdown', () => audioManager.unlock());
+    this.input.keyboard?.once('keydown', () => audioManager.unlock());
+
+    if (!settings?.reducedMotion) {
+      this.cameras.main.fadeIn(260, 4, 7, 15);
+    }
 
     this.interactables = new MissionInteractables(
       this,
@@ -96,6 +133,12 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     this.waveManager = new WaveManager(missionConfig.waves, {
       onSpawnWave: (wave) => {
         this.combatSystem?.enemyAISystem.spawnWaveUnits(wave.enemies, wave.waveNumber);
+        const heavyCount = wave.enemies.filter((e) => e.archetype === 'heavy_unit').length;
+        const isBossWave = heavyCount >= 2 || wave.waveNumber === missionConfig.waves.length;
+        if (heavyCount > 0) {
+          this.combatSystem?.audioSystem.trigger('alarm_warning');
+        }
+        audioManager.transitionMusic(isBossWave ? 'boss' : 'combat', 360);
       },
       onWaveStarted: (waveNumber, label) => {
         this.missionManager?.recordWaveStarted(waveNumber, label);
@@ -106,6 +149,8 @@ export class ForgottenDistrictScene extends Phaser.Scene {
         this.syncMissionSnapshot();
         if (completed) {
           this.finalizeMissionSuccess();
+        } else {
+          audioManager.transitionMusic('gameplay', 400);
         }
       },
     });
@@ -129,7 +174,26 @@ export class ForgottenDistrictScene extends Phaser.Scene {
         this.registry.set('initialMissionId', nextId);
         this.scene.restart();
       });
-      this.unsubscribers.push(offPause, offSettings, offRestart, offStartMission);
+      const offSkills = this.bridge.on(BRIDGE_EVENT_NAMES.UI_APPLY_SKILLS, (nextSkills) => {
+        this.registry.set('initialSkills', nextSkills);
+        this.combatSystem?.applySkillLevels(nextSkills);
+      });
+      const offLoadout = this.bridge.on(
+        BRIDGE_EVENT_NAMES.UI_APPLY_LOADOUT,
+        ({ equippedLoadout, weaponUpgrades }) => {
+          this.registry.set('initialLoadout', equippedLoadout);
+          this.registry.set('initialWeaponUpgrades', weaponUpgrades);
+          this.combatSystem?.applyLoadout(equippedLoadout, weaponUpgrades);
+        },
+      );
+      this.unsubscribers.push(
+        offPause,
+        offSettings,
+        offRestart,
+        offStartMission,
+        offSkills,
+        offLoadout,
+      );
     }
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
@@ -138,9 +202,10 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       scene: SCENE_KEYS.FORGOTTEN_DISTRICT,
     });
     this.bridge?.emit(BRIDGE_EVENT_NAMES.GAME_DISTRICT_ENTERED, {
-      districtId: DISTRICT_METADATA.FORGOTTEN_DISTRICT.id,
-      districtName: DISTRICT_METADATA.FORGOTTEN_DISTRICT.name,
-      sectorLabel: DISTRICT_METADATA.FORGOTTEN_DISTRICT.sectorLabel,
+      districtId: envConfig.id,
+      districtName: envConfig.name,
+      sectorLabel: envConfig.sectorLabel,
+      environmentId: envConfig.id,
     });
     this.bridge?.emit(BRIDGE_EVENT_NAMES.GAME_PAUSE_CHANGED, {
       paused: false,
@@ -177,6 +242,9 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     }
 
     const movement = this.inputController.getMovementVector();
+    if (movement.isMoving) {
+      this.combatSystem.audioSystem.trigger('player_step');
+    }
     this.player.updateMovement(
       movement,
       delta,
@@ -199,6 +267,9 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     }
 
     const pos = this.player.getPosition();
+    this.environmentManager?.update(delta, time, pos.x, pos.y, (dmg) => {
+      this.combatSystem?.applyEnvironmentalDamage(dmg, time);
+    });
     const reached = this.missionManager.updatePlayerPosition(pos.x, pos.y);
     if (reached.length > 0) {
       this.interactables?.markZonesReached(reached);
@@ -212,6 +283,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     this.interactables?.update(delta, pos.x, pos.y, {
       onCollectItem: (itemId) => {
         if (this.missionManager?.collectItem(itemId)) {
+          this.combatSystem?.audioSystem.trigger('collect_item');
           this.syncMissionSnapshot();
           if (this.missionManager.getStatus() === 'completed') {
             this.finalizeMissionSuccess();
@@ -220,6 +292,8 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       },
       onActivatePoint: (pointId) => {
         if (this.missionManager?.activatePoint(pointId)) {
+          this.combatSystem?.audioSystem.trigger('terminal_activate');
+          this.combatSystem?.vfxSystem.flashScreen(0x10b981, 0.14, 150);
           this.syncMissionSnapshot();
           if (this.missionManager.getStatus() === 'completed') {
             this.finalizeMissionSuccess();
@@ -251,6 +325,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       return;
     }
     this.missionEnded = true;
+    audioManager.transitionMusic('failure', 320);
     const failedPayload = this.missionManager.failMission('Neural Integrity Depleted');
     this.syncMissionSnapshot();
     if (failedPayload) {
@@ -263,6 +338,8 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       return;
     }
     this.missionEnded = true;
+    audioManager.transitionMusic('victory', 320);
+    this.combatSystem?.vfxSystem.flashScreen(0x22d3ee, 0.18, 220);
     this.player?.stop();
     this.inputController?.resetKeys();
     this.combatSystem?.projectileSystem.clearAll();
@@ -279,6 +356,15 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       return;
     }
     this.missionManager.updateWaveSnapshot(this.waveManager.getSnapshot());
+    const levelUp = this.missionManager.consumeLevelUpEvent();
+    if (levelUp) {
+      this.combatSystem?.audioSystem.trigger('player_level_up');
+      const pos = this.player?.getPosition();
+      if (pos) {
+        this.combatSystem?.vfxSystem.spawnLevelUpAura(pos.x, pos.y);
+      }
+      this.bridge.emit(BRIDGE_EVENT_NAMES.GAME_LEVEL_UP, levelUp);
+    }
     this.bridge.emit(BRIDGE_EVENT_NAMES.GAME_MISSION_UPDATED, this.missionManager.getSnapshot());
   }
 
@@ -314,8 +400,10 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       unsubscribe();
     }
     this.unsubscribers = [];
+    audioManager.stopAmbient();
     this.interactables?.destroy();
     this.combatSystem?.destroy();
+    this.environmentManager?.destroy();
     this.inputController?.destroy();
     this.cameraController?.destroy();
     this.atmosphere?.destroy();

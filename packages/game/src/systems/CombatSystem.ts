@@ -4,18 +4,23 @@ import {
   DISTRICT_METADATA,
   type CombatHudSnapshot,
   type GameSettings,
+  type SkillLevelsMap,
+  type WeaponId,
+  type WeaponUpgradesMap,
 } from '@neon-veil/shared';
 import type { GameBridge } from '../bridge/GameBridge';
 import { EnemyUnit } from '../entities/EnemyUnit';
-import { PlayerCharacter } from '../entities/PlayerCharacter';
+import { PLAYER_MOVE_SPEED, PlayerCharacter } from '../entities/PlayerCharacter';
 import { CombatAudioSystem } from './CombatAudioSystem';
 import { CombatVfxSystem } from './CombatVfxSystem';
 import { DamageSystem } from './DamageSystem';
 import { EnemyAISystem } from './EnemyAISystem';
 import { HealthSystem } from './HealthSystem';
 import type { InputController } from './InputController';
+import { PlayerStatsSystem } from './PlayerStatsSystem';
 import { ProjectileSystem, type PooledProjectile } from './ProjectileSystem';
 import { WeaponSystem } from './WeaponSystem';
+import type { RectArea } from '../world/forgottenDistrictMap';
 
 const HUD_SYNC_INTERVAL_MS = 100;
 
@@ -24,6 +29,7 @@ const HUD_SYNC_INTERVAL_MS = 100;
  * projectile collisions, enemy AI, player health/death, and HUD sync.
  */
 export class CombatSystem {
+  public readonly playerStats: PlayerStatsSystem;
   public readonly playerHealth: HealthSystem;
   public readonly weaponSystem: WeaponSystem;
   public readonly projectileSystem: ProjectileSystem;
@@ -51,6 +57,10 @@ export class CombatSystem {
     settings?: GameSettings,
     options?: {
       spawnInitialEnemies?: boolean;
+      obstacles?: readonly RectArea[];
+      initialSkills?: SkillLevelsMap;
+      initialLoadout?: (WeaponId | null)[];
+      initialWeaponUpgrades?: WeaponUpgradesMap;
       onEnemyDefeated?: () => void;
       onPlayerDied?: () => void;
     },
@@ -61,13 +71,23 @@ export class CombatSystem {
     this.bridge = bridge;
     this.onPlayerDied = options?.onPlayerDied;
 
-    this.playerHealth = new HealthSystem({ maxHp: 100, invulnerabilityDurationMs: 900 });
-    this.weaponSystem = new WeaponSystem();
+    this.playerStats = new PlayerStatsSystem(options?.initialSkills);
+    const attrs = this.playerStats.getAttributes();
+    this.playerHealth = new HealthSystem({
+      maxHp: this.playerStats.getEffectiveMaxHp(),
+      invulnerabilityDurationMs: 900,
+    });
+    this.weaponSystem = new WeaponSystem(
+      attrs.reloadDurationMultiplier,
+      options?.initialLoadout,
+      options?.initialWeaponUpgrades,
+    );
+    this.player.setMoveSpeed(this.playerStats.getEffectiveMoveSpeed(PLAYER_MOVE_SPEED));
     this.damageSystem = new DamageSystem();
-    this.vfxSystem = new CombatVfxSystem(scene);
+    this.vfxSystem = new CombatVfxSystem(scene, Boolean(settings?.reducedMotion));
     this.audioSystem = new CombatAudioSystem();
     if (settings) {
-      this.audioSystem.setVolumes(settings.masterVolume, settings.sfxVolume);
+      this.audioSystem.applySettings(settings);
     }
 
     this.projectileSystem = new ProjectileSystem(scene);
@@ -78,6 +98,7 @@ export class CombatSystem {
       this.audioSystem,
       {
         spawnInitialUnits: options?.spawnInitialEnemies,
+        obstacles: options?.obstacles,
         onEnemyDefeated: options?.onEnemyDefeated,
       },
     );
@@ -118,8 +139,13 @@ export class CombatSystem {
             return;
           }
 
-          const finalDamage = this.damageSystem.calculateDamage(
+          const rolled = this.playerStats.rollOutgoingPlayerDamage(
             proj.damage,
+            Math.random,
+            proj.critMultiplier,
+          );
+          const finalDamage = this.damageSystem.calculateDamage(
+            rolled.damage,
             enemy.config.id,
             proj.weaponId,
           );
@@ -128,15 +154,26 @@ export class CombatSystem {
             proj.originY,
             enemy.container.x,
             enemy.container.y,
-            proj.weaponId === 'energy_weapon' ? 140 : 65,
+            proj.weaponId === 'energy_weapon' ||
+              proj.weaponId === 'special_nova' ||
+              proj.weaponId === 'shotgun_breacher'
+              ? 140
+              : 65,
           );
 
           this.vfxSystem.spawnHitEffect(
             proj.sprite.x,
             proj.sprite.y,
-            proj.color,
-            proj.weaponId === 'energy_weapon' ? 1.4 : 0.9,
+            rolled.isCritical ? 0xfbbf24 : proj.color,
+            rolled.isCritical ? 1.55 : proj.weaponId === 'energy_weapon' ? 1.4 : 0.9,
           );
+          this.vfxSystem.spawnDamagePopup(
+            enemy.container.x,
+            enemy.container.y - 16,
+            finalDamage,
+            rolled.isCritical,
+          );
+          this.audioSystem.trigger('hit_confirm');
           this.projectileSystem.recycle(proj);
           this.enemyAISystem.handleEnemyHit(enemy, finalDamage, kb.vx, kb.vy, this.scene.time.now);
           this.emitHudSnapshot(this.scene.time.now, true);
@@ -165,7 +202,33 @@ export class CombatSystem {
   }
 
   public applySettings(settings: GameSettings): void {
-    this.audioSystem.setVolumes(settings.masterVolume, settings.sfxVolume);
+    this.audioSystem.applySettings(settings);
+    this.vfxSystem.setReducedMotion(Boolean(settings.reducedMotion));
+  }
+
+  public applySkillLevels(skills: SkillLevelsMap): void {
+    const prevMaxHp = this.playerHealth.getMaxHp();
+    const attrs = this.playerStats.setSkillLevels(skills);
+    this.playerHealth.setMaxHp(attrs.maxHealth, true);
+    if (attrs.maxHealth > prevMaxHp) {
+      this.audioSystem.trigger('player_heal');
+    }
+    this.player.setMoveSpeed(this.playerStats.getEffectiveMoveSpeed(PLAYER_MOVE_SPEED));
+    this.weaponSystem.setReloadDurationMultiplier(attrs.reloadDurationMultiplier);
+    this.emitHudSnapshot(this.scene.time.now, true);
+  }
+
+  public applyLoadout(loadout: (WeaponId | null)[], upgrades?: WeaponUpgradesMap): void {
+    this.weaponSystem.setLoadout(loadout, upgrades);
+    this.player.setWeaponColor(this.weaponSystem.getActiveConfig().projectileColor);
+    this.emitHudSnapshot(this.scene.time.now, true);
+  }
+
+  public applyEnvironmentalDamage(amount: number, nowMs: number): void {
+    if (this.playerHealth.isDead()) {
+      return;
+    }
+    this.damagePlayer(amount, nowMs);
   }
 
   public update(nowMs: number, paused: boolean): void {
@@ -183,10 +246,12 @@ export class CombatSystem {
     const aimPoint = this.input.getAimWorldPoint();
     const aimAngle = this.player.setAimTarget(aimPoint.x, aimPoint.y);
 
-    // Handle weapon switching (1 / 2 / 3)
-    const switchTarget = this.input.consumeWeaponSwitch();
-    if (switchTarget && this.weaponSystem.switchWeapon(switchTarget)) {
-      this.player.setWeaponColor(this.weaponSystem.getActiveConfig().projectileColor);
+    // Handle weapon slot switching (1 / 2 / 3)
+    const switchSlot = this.input.consumeSlotSwitch();
+    if (switchSlot && this.weaponSystem.switchSlot(switchSlot)) {
+      const nextCfg = this.weaponSystem.getActiveConfig();
+      this.player.setWeaponColor(nextCfg.projectileColor);
+      this.audioSystem.trigger('weapon_switch', nextCfg.id);
       this.emitHudSnapshot(nowMs, true);
     }
 
@@ -210,31 +275,42 @@ export class CombatSystem {
       if (fireResult.fired) {
         const cfg = fireResult.config;
         const muzzle = this.player.getMuzzleWorldPosition();
-        const spreadOffset = (Math.random() - 0.5) * cfg.spreadRad;
-        const shotAngle = aimAngle + spreadOffset;
+        const pellets = Math.max(1, cfg.pelletCount);
 
-        this.projectileSystem.spawn({
-          owner: 'player',
-          x: muzzle.x,
-          y: muzzle.y,
-          angleRad: shotAngle,
-          speed: cfg.projectileSpeed,
-          damage: cfg.damage,
-          radius: cfg.projectileRadius,
-          maxRangePx: cfg.projectileRangePx,
-          color: cfg.projectileColor,
-          trailColor: cfg.trailColor,
-          weaponId: cfg.id,
-        });
+        for (let p = 0; p < pellets; p += 1) {
+          const coneOffset =
+            pellets > 1
+              ? ((p / (pellets - 1)) - 0.5) * cfg.spreadRad * 1.6 +
+                (Math.random() - 0.5) * (cfg.spreadRad * 0.35)
+              : (Math.random() - 0.5) * cfg.spreadRad;
+          const shotAngle = aimAngle + coneOffset;
 
+          this.projectileSystem.spawn({
+            owner: 'player',
+            x: muzzle.x,
+            y: muzzle.y,
+            angleRad: shotAngle,
+            speed: cfg.projectileSpeed,
+            damage: cfg.damage,
+            radius: cfg.projectileRadius,
+            maxRangePx: cfg.projectileRangePx,
+            color: cfg.projectileColor,
+            trailColor: cfg.trailColor,
+            weaponId: cfg.id,
+            critMultiplier: cfg.critMultiplier,
+          });
+        }
+
+        const isHeavyBlast =
+          cfg.id === 'energy_weapon' || cfg.id === 'special_nova' || cfg.id === 'sniper_rail';
         this.vfxSystem.spawnMuzzleFlash(
           muzzle.x,
           muzzle.y,
-          shotAngle,
+          aimAngle,
           cfg.muzzleColor,
-          cfg.id === 'energy_weapon' ? 12 : 8,
+          isHeavyBlast ? 13 : 8,
         );
-        this.vfxSystem.shakeCamera(cfg.id === 'energy_weapon' ? 0.004 : 0.0018, 65);
+        this.vfxSystem.shakeCamera(Math.min(0.008, cfg.recoil * 0.00075), 65);
         this.audioSystem.trigger('weapon_fire', cfg.id);
         this.emitHudSnapshot(nowMs, true);
       } else if (fireResult.triggeredAutoReload) {
@@ -267,7 +343,8 @@ export class CombatSystem {
   }
 
   private damagePlayer(amount: number, nowMs: number): void {
-    const result = this.playerHealth.takeDamage(amount, nowMs);
+    const mitigated = this.playerStats.mitigateIncomingPlayerDamage(amount);
+    const result = this.playerHealth.takeDamage(mitigated, nowMs);
     if (!result.applied) {
       return;
     }
@@ -275,10 +352,12 @@ export class CombatSystem {
     this.player.triggerDamageFeedback(nowMs);
     this.audioSystem.trigger('player_damage');
     this.vfxSystem.shakeCamera(0.007, 160);
+    this.vfxSystem.flashScreen(0xf43f5e, 0.2, 140);
     this.emitHudSnapshot(nowMs, true);
 
     if (result.died && !this.deathEmitted) {
       this.deathEmitted = true;
+      this.audioSystem.trigger('player_death');
       this.player.stop();
       this.input.resetKeys();
       this.projectileSystem.clearAll();

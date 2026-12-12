@@ -23,6 +23,14 @@ export const apiClient = axios.create({
   },
 });
 
+export function setApiAuthToken(token: string | null): void {
+  if (token) {
+    apiClient.defaults.headers.common.Authorization = `Bearer ${token}`;
+  } else {
+    delete apiClient.defaults.headers.common.Authorization;
+  }
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiErrorResponse>) => {

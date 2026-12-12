@@ -6,9 +6,19 @@ import Phaser from 'phaser';
  */
 export class CombatVfxSystem {
   private readonly scene: Phaser.Scene;
+  private reducedMotion = false;
 
-  constructor(scene: Phaser.Scene) {
+  constructor(scene: Phaser.Scene, reducedMotion = false) {
     this.scene = scene;
+    this.reducedMotion = reducedMotion;
+  }
+
+  public setReducedMotion(reduced: boolean): void {
+    this.reducedMotion = reduced;
+  }
+
+  public isReducedMotion(): boolean {
+    return this.reducedMotion;
   }
 
   public spawnMuzzleFlash(x: number, y: number, angleRad: number, color: number, radius = 9): void {
@@ -127,6 +137,64 @@ export class CombatVfxSystem {
   }
 
   public shakeCamera(intensity = 0.004, durationMs = 110): void {
+    if (this.reducedMotion) {
+      return;
+    }
     this.scene.cameras.main.shake(durationMs, intensity);
+  }
+
+  public flashScreen(color = 0x22d3ee, alpha = 0.16, durationMs = 160): void {
+    if (this.reducedMotion) {
+      return;
+    }
+    const r = (color >> 16) & 0xff;
+    const g = (color >> 8) & 0xff;
+    const b = color & 0xff;
+    const clampedAlpha = Math.max(0.05, Math.min(0.45, alpha));
+    this.scene.cameras.main.flash(durationMs, Math.round(r * clampedAlpha), Math.round(g * clampedAlpha), Math.round(b * clampedAlpha));
+  }
+
+  public spawnDamagePopup(x: number, y: number, damage: number, isCritical: boolean): void {
+    const label = this.scene.add
+      .text(x, y, isCritical ? `${damage}!` : `${damage}`, {
+        fontFamily: 'monospace',
+        fontSize: isCritical ? '14px' : '11px',
+        fontStyle: 'bold',
+        color: isCritical ? '#FBBF24' : '#67E8F9',
+        stroke: '#05070C',
+        strokeThickness: 2,
+      })
+      .setOrigin(0.5)
+      .setDepth(32);
+
+    if (this.reducedMotion) {
+      this.scene.time.delayedCall(280, () => label.destroy());
+      return;
+    }
+
+    this.scene.tweens.add({
+      targets: label,
+      y: y - 24,
+      alpha: 0,
+      duration: 420,
+      onComplete: () => label.destroy(),
+    });
+  }
+
+  public spawnLevelUpAura(x: number, y: number): void {
+    const ring = this.scene.add
+      .circle(x, y, 22, 0xa855f7, 0.2)
+      .setStrokeStyle(2.5, 0x22d3ee, 0.95)
+      .setDepth(31)
+      .setBlendMode(Phaser.BlendModes.ADD);
+
+    this.scene.tweens.add({
+      targets: ring,
+      scaleX: this.reducedMotion ? 1.5 : 3.2,
+      scaleY: this.reducedMotion ? 1.5 : 3.2,
+      alpha: 0,
+      duration: this.reducedMotion ? 260 : 520,
+      onComplete: () => ring.destroy(),
+    });
   }
 }

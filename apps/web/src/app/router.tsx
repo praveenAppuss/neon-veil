@@ -1,13 +1,16 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
+import { ArsenalPage } from '../pages/ArsenalPage';
 import { CreditsPage } from '../pages/CreditsPage';
 import { EngineShellPage } from '../pages/EngineShellPage';
 import { IntroPage } from '../pages/IntroPage';
 import { LandingPage } from '../pages/LandingPage';
 import { MainMenuPage } from '../pages/MainMenuPage';
 import { PlayPage } from '../pages/PlayPage';
+import { ProgressionPage } from '../pages/ProgressionPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { SystemDiagnosticsPage } from '../pages/SystemDiagnosticsPage';
+import { WorldMapPage } from '../pages/WorldMapPage';
 
 function DiagnosticsShellLayout() {
   return (
@@ -33,6 +36,18 @@ export const router = createBrowserRouter([
   {
     path: '/play',
     element: <PlayPage />,
+  },
+  {
+    path: '/arsenal',
+    element: <ArsenalPage />,
+  },
+  {
+    path: '/world',
+    element: <WorldMapPage />,
+  },
+  {
+    path: '/progression',
+    element: <ProgressionPage />,
   },
   {
     path: '/settings',

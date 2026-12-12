@@ -3,8 +3,10 @@ import {
   DISTRICT_METADATA,
   SCENE_KEYS,
   type CombatHudSnapshot,
+  type EnvironmentEventPayload,
   type GameDistrictInfo,
   type GameEngineStatus,
+  type LevelUpPayload,
   type MissionCompletedPayload,
   type MissionFailedPayload,
   type MissionSnapshot,
@@ -49,6 +51,8 @@ export interface GameShellState {
   mission: MissionSnapshot | null;
   missionCompleted: MissionCompletedPayload | null;
   missionFailed: MissionFailedPayload | null;
+  levelUpEvent: LevelUpPayload | null;
+  environmentEvent: EnvironmentEventPayload | null;
 }
 
 const initialState: GameShellState = {
@@ -64,6 +68,8 @@ const initialState: GameShellState = {
   mission: null,
   missionCompleted: null,
   missionFailed: null,
+  levelUpEvent: null,
+  environmentEvent: null,
 };
 
 export const gameShellSlice = createSlice({
@@ -78,6 +84,7 @@ export const gameShellSlice = createSlice({
       state.deathSummary = null;
       state.missionCompleted = null;
       state.missionFailed = null;
+      state.levelUpEvent = null;
       state.combatHud = INITIAL_COMBAT_HUD;
     },
     setPreloadProgress(state, action: PayloadAction<number>) {
@@ -130,10 +137,20 @@ export const gameShellSlice = createSlice({
       state.missionCompleted = null;
       state.isPaused = false;
     },
+    setLevelUpEvent(state, action: PayloadAction<LevelUpPayload>) {
+      state.levelUpEvent = action.payload;
+    },
+    setEnvironmentEvent(state, action: PayloadAction<EnvironmentEventPayload | null>) {
+      state.environmentEvent = action.payload;
+    },
+    clearLevelUpEvent(state) {
+      state.levelUpEvent = null;
+    },
     clearPlayerDeath(state) {
       state.deathSummary = null;
       state.missionCompleted = null;
       state.missionFailed = null;
+      state.levelUpEvent = null;
       state.isPaused = false;
       state.combatHud = INITIAL_COMBAT_HUD;
     },
@@ -156,6 +173,9 @@ export const {
   setMissionSnapshot,
   setMissionCompleted,
   setMissionFailed,
+  setLevelUpEvent,
+  setEnvironmentEvent,
+  clearLevelUpEvent,
   clearPlayerDeath,
   resetEngineState,
 } = gameShellSlice.actions;

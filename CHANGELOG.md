@@ -6,6 +6,35 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 10 — Audio Engine, Sound Effects & Cinematic Polish
+- Built centralized multi-channel `AudioManager` (`@neon-veil/shared` / `@neon-veil/game`) using 100% original Web Audio API procedural synthesis (`AUDIO_ATTRIBUTION`), `GainNode` buses (`master`, `music`, `sfx`, `ambient`), procedural `AudioBuffer` caching, and per-cue cooldown throttling.
+- Integrated 7 synthesized cyberpunk music tracks (`menu`, `mission_select`, `gameplay`, `combat`, `boss`, `victory`, `failure`) with smooth crossfading, route-aware switching (`GameViewportLayout`), dynamic wave/boss combat transitions, and environment-tuned ambient loops (`startAmbient`).
+- Wired player (`player_step`, `player_damage`, `player_heal`, `player_death`, `player_level_up`), combat (`weapon_fire`, `weapon_reload`, `weapon_switch`, `hit_confirm`, `enemy_destroyed`, `explosion`), enemy (`enemy_move`, `enemy_alert`, `enemy_attack`, `enemy_damage`), and environment (`door_open`, `terminal_activate`, `collect_item`, `alarm_warning`) SFX directly to real gameplay events.
+- Added persistent 4-channel Audio & Accessibility controls (`Master`, `Music`, `Sound Effects`, `Ambient`, `Mute`, `Audio On/Off`, `Reduced Motion`) in `SettingsPanel` & `settingsSlice`, plus HUD/Pause quick mute buttons, floating damage numbers, level-up shockwave aura, camera flashes, and non-blocking `MissionIntroOverlay` cinematic briefings.
+- Verified with expanded Stage 10 Vitest suites (`audioManager.test.ts`, `settingsSlice.test.ts`, `AudioCinematics.test.tsx`).
+
+### Stage 9 — World Exploration, Multiple Missions & Environment System
+- Implemented shared multi-environment & 10-mission progression catalog (`ENVIRONMENT_CATALOG`, `WORLD_MISSION_METADATA`, `evaluateEnvironmentUnlocks`, `evaluateMissionUnlocks`) spanning 5 distinct cyberpunk environments (**Neon City**, **Underground Sector**, **Abandoned Industrial Zone**, **Cyber Research Facility**, **Rooftop District**).
+- Built reusable `EnvironmentManager`, parameterized `EnvironmentRenderer`, environment-tuned `AtmosphereSystem` weather (`rain`, `spores`, `embers`, `data_motes`, `high_wind`), interactive security bulkhead doors, and timed hazard zones inside `@neon-veil/game` (`ForgottenDistrictScene`), expanding `MISSION_CATALOG` from 2 to 10 playable campaign and optional side-op missions.
+- Extended `apps/api` (`PlayerProgression` + Alembic migration `20261212_0004`, `world_progression.py`, JWT-protected `POST /api/v1/progression/world/select`) to persist and validate unlocked environments, unlocked missions, completion/replay history (`mission_results`), and unauthorized locked mission protection.
+- Built futuristic tactical `WorldCommandMap`, `EnvironmentSvgPreview`, `WorldMapPage` (`/world`), Main Menu World Map entry, HUD environmental event banners, and Mission Result sector-unlock notifications.
+- Added comprehensive Vitest (`worldEnvironments.test.ts`, `WorldMapFlow.test.tsx`) and Pytest (`test_world_environment_unlocks_validation_and_mission_replay`) suites.
+
+### Stage 8 — Inventory, Weapon Collection & Weapon Upgrade System
+- Implemented centralized weapon catalog (`WEAPON_CATALOG` across 8 fictional weapons in 6 categories: Pistol, SMG, Shotgun, Assault Rifle, Sniper Rifle, Special) and 5 rarity classifications (`common`, `uncommon`, `rare`, `epic`, `legendary`) in `@neon-veil/shared`.
+- Implemented 6-channel weapon calibration upgrades (`damage`, `fire_rate`, `magazine`, `reload_speed`, `accuracy`, `recoil_control`) with progressive Weapon Credit costs, Rank 4+ prerequisites, `computeEffectiveWeaponStats`, and mission/XP/level-based `evaluateWeaponUnlocks`.
+- Upgraded `@neon-veil/game` (`WeaponSystem`, `CombatSystem`, `DamageSystem`, `PlayerStatsSystem`, `ForgottenDistrictScene`) so equipped loadout slots 1–3, upgraded stats, scatter pellets, crit multipliers, and recoil damping affect live combat.
+- Extended `apps/api` (`PlayerProgression` + Alembic migration `20261212_0003`, `weapon_inventory.py`, JWT-protected `POST /api/v1/progression/weapons/equip` and `POST /api/v1/progression/weapons/upgrades`) with server-side ownership, credit, prerequisite, and duplicate transaction validation.
+- Built cyberpunk `WeaponInventoryPanel`, procedural `WeaponSvgPreview`, `ArsenalPage` (`/arsenal`), Main Menu Arsenal entry, HUD weapon rarity pills, and Mission Result unlock notifications.
+- Added Stage 8 Vitest (`weaponInventory.test.ts`, `ArsenalInventory.test.tsx`) and Pytest verification suites.
+
+### Stage 7 — Player Progression, XP Levels & Skill Upgrade System
+- Implemented canonical progressive XP leveling curve (`calculateXpRequiredForLevel`, `computeLevelProgress`) and 6 skill upgrade definitions (`health_boost`, `combat_damage`, `tactical_speed`, `advanced_reload`, `critical_strike`, `defensive_armor`) in `@neon-veil/shared`.
+- Implemented centralized `PlayerStatsSystem` in `@neon-veil/game` wiring all 6 skill upgrades directly into live gameplay (Max Integrity, Movement Speed, Weapon Damage, Reload Duration, Critical Hit Chance/Burst VFX, and Armor Mitigation) plus level-up detection (`GAME_LEVEL_UP`).
+- Extended `apps/api` with `User` model, Alembic migration `20261212_0002`, `/api/v1/auth/*` endpoints using existing Argon2id + PyJWT `security.py`, JWT-protected `/api/v1/progression*` endpoints, server-side upgrade point & max-rank validation (`POST /api/v1/progression/upgrades`), and duplicate reward claim idempotency (`reward_claim_id`).
+- Built interactive cyberpunk `SkillTree`, `ProgressionPage` (`/progression` profile, XP bar, live attributes, cloud sync), Main Menu entry, and animated HUD level-up notifications.
+- Added comprehensive Vitest and Pytest verification suites (`playerStats.test.ts`, `ProgressionDashboard.test.tsx`, expanded `test_progression.py`).
+
 ### Stage 6 — Mission System, Objectives & Level Progression
 - Implemented modular `MissionManager` and `MISSION_CATALOG` (`mission-01-signal-breach`, `mission-02-veil-lockdown`) supporting all 5 objective types (`eliminate`, `survive_waves`, `reach_location`, `collect_items`, `activate_points`), notifications, XP reward calculations, failure states, and restart support.
 - Added procedural `MissionInteractables` (Encrypted Signal Core pickups, Veil Relay Terminal nodes, and Checkpoint Waypoint beacons) and `WaveManager` configurable multi-wave enemy progression with intermissions.

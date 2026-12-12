@@ -1,24 +1,26 @@
-import type {
-  MissionCompletedPayload,
-  MissionFailedPayload,
-  MissionNotificationPayload,
-  MissionObjectiveSnapshot,
-  MissionRewardSummary,
-  MissionSnapshot,
-  MissionStatus,
-  MissionWaveSnapshot,
-  ObjectiveType,
+import {
+  computeLevelProgress,
+  type LevelUpPayload,
+  type MissionCompletedPayload,
+  type MissionFailedPayload,
+  type MissionNotificationPayload,
+  type MissionObjectiveSnapshot,
+  type MissionRewardSummary,
+  type MissionSnapshot,
+  type MissionStatus,
+  type MissionWaveSnapshot,
+  type ObjectiveType,
 } from '@neon-veil/shared';
 import { getMissionConfig, type MissionConfig } from '../config/missions';
 
 export function computeLevelFromXp(totalXp: number): number {
-  const safeXp = Math.max(0, totalXp);
-  return Math.floor(safeXp / 300) + 1;
+  return computeLevelProgress(totalXp).level;
 }
 
 /**
  * Pure, framework-agnostic mission manager tracking all 5 objective types,
- * enemy waves, notifications, XP rewards, and completion/failure transitions.
+ * enemy waves, notifications, progressive XP rewards, level-up detection,
+ * and completion/failure transitions.
  */
 export class MissionManager {
   private config: MissionConfig;
@@ -38,12 +40,16 @@ export class MissionManager {
   private enemiesEliminated = 0;
   private waveBonusXp = 0;
   private priorPlayerXp = 0;
+  private lastKnownLevel = 1;
+  private pendingLevelUp: LevelUpPayload | null = null;
   private latestNotification: MissionNotificationPayload | null = null;
   private notificationSeq = 0;
+  private claimSeq = 0;
 
   constructor(missionId?: string, priorPlayerXp = 0) {
     this.config = getMissionConfig(missionId);
     this.priorPlayerXp = Math.max(0, priorPlayerXp);
+    this.lastKnownLevel = computeLevelProgress(this.priorPlayerXp).level;
     this.initializeState();
   }
 
@@ -72,6 +78,12 @@ export class MissionManager {
     return this.status;
   }
 
+  public consumeLevelUpEvent(): LevelUpPayload | null {
+    const event = this.pendingLevelUp;
+    this.pendingLevelUp = null;
+    return event;
+  }
+
   public updateWaveSnapshot(wave: MissionWaveSnapshot): void {
     if (this.status !== 'active') {
       return;
@@ -85,7 +97,9 @@ export class MissionManager {
     }
     this.enemiesEliminated += 1;
     this.incrementObjectiveType('eliminate', 1);
-    return this.evaluateCompletion();
+    const completed = this.evaluateCompletion();
+    this.checkForLevelUp();
+    return completed;
   }
 
   public recordWaveCleared(waveNumber: number, waveXpBonus: number): boolean {
@@ -99,7 +113,9 @@ export class MissionManager {
       `+${waveXpBonus} XP Wave Bonus`,
       'violet',
     );
-    return this.evaluateCompletion();
+    const completed = this.evaluateCompletion();
+    this.checkForLevelUp();
+    return completed;
   }
 
   public recordWaveStarted(waveNumber: number, label: string): void {
@@ -131,6 +147,7 @@ export class MissionManager {
     }
     if (newlyReached.length > 0) {
       this.evaluateCompletion();
+      this.checkForLevelUp();
     }
     return newlyReached;
   }
@@ -147,6 +164,7 @@ export class MissionManager {
     this.incrementObjectiveById(spec.objectiveId, 1);
     this.pushNotification('ITEM RECOVERED', spec.label, 'cyan');
     this.evaluateCompletion();
+    this.checkForLevelUp();
     return true;
   }
 
@@ -162,6 +180,7 @@ export class MissionManager {
     this.incrementObjectiveById(spec.objectiveId, 1);
     this.pushNotification('RELAY ACTIVATED', spec.label, 'emerald');
     this.evaluateCompletion();
+    this.checkForLevelUp();
     return true;
   }
 
@@ -199,6 +218,8 @@ export class MissionManager {
 
   public buildCompletedPayload(): MissionCompletedPayload {
     const rewards = this.computeRewardSummary();
+    const totalPlayerXp = this.priorPlayerXp + rewards.totalXpEarned;
+    this.claimSeq += 1;
     return {
       missionId: this.config.id,
       missionTitle: this.config.title,
@@ -206,12 +227,15 @@ export class MissionManager {
       objectivesCompleted: this.objectives.filter((o) => o.completed).length,
       totalObjectives: this.objectives.length,
       rewards,
-      totalPlayerXp: this.priorPlayerXp + rewards.totalXpEarned,
+      totalPlayerXp,
+      levelProgress: computeLevelProgress(totalPlayerXp),
+      rewardClaimId: `${this.config.id}-${Date.now()}-${this.claimSeq}`,
     };
   }
 
   public getSnapshot(): MissionSnapshot {
     const earned = this.computeRewardSummary().totalXpEarned;
+    const totalPlayerXp = this.priorPlayerXp + earned;
     return {
       missionId: this.config.id,
       missionTitle: this.config.title,
@@ -222,7 +246,8 @@ export class MissionManager {
       objectives: this.objectives.map((o) => ({ ...o })),
       wave: { ...this.waveState },
       xpEarned: earned,
-      totalPlayerXp: this.priorPlayerXp + earned,
+      totalPlayerXp,
+      levelProgress: computeLevelProgress(totalPlayerXp),
       latestNotification: this.latestNotification ? { ...this.latestNotification } : null,
     };
   }
@@ -235,6 +260,8 @@ export class MissionManager {
     this.reachedZoneIds.clear();
     this.enemiesEliminated = 0;
     this.waveBonusXp = 0;
+    this.lastKnownLevel = computeLevelProgress(this.priorPlayerXp).level;
+    this.pendingLevelUp = null;
     this.latestNotification = null;
     this.objectives = this.config.objectives.map((obj) => ({
       id: obj.id,
@@ -251,6 +278,28 @@ export class MissionManager {
       enemiesRemainingInWave: 0,
       intermissionSecondsRemaining: 0,
     };
+  }
+
+  private checkForLevelUp(): void {
+    const earned = this.computeRewardSummary().totalXpEarned;
+    const totalPlayerXp = this.priorPlayerXp + earned;
+    const nextProgress = computeLevelProgress(totalPlayerXp);
+    if (nextProgress.level > this.lastKnownLevel) {
+      const gained = nextProgress.level - this.lastKnownLevel;
+      const previousLevel = this.lastKnownLevel;
+      this.lastKnownLevel = nextProgress.level;
+      this.pendingLevelUp = {
+        previousLevel,
+        newLevel: nextProgress.level,
+        upgradePointsGained: gained,
+        totalPlayerXp,
+      };
+      this.pushNotification(
+        `LEVEL UP // LVL ${nextProgress.level}`,
+        `+${gained} Skill Upgrade Point${gained > 1 ? 's' : ''} Earned`,
+        'violet',
+      );
+    }
   }
 
   private incrementObjectiveType(type: ObjectiveType, delta: number): void {

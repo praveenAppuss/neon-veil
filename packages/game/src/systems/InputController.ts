@@ -87,20 +87,25 @@ export class InputController {
     return queued;
   }
 
-  public consumeWeaponSwitch(): WeaponId | null {
+  public consumeSlotSwitch(): 1 | 2 | 3 | null {
     if (!this.combatKeys) {
       return null;
     }
     if (Phaser.Input.Keyboard.JustDown(this.combatKeys.slot1)) {
-      return WEAPON_SLOT_MAP[1];
+      return 1;
     }
     if (Phaser.Input.Keyboard.JustDown(this.combatKeys.slot2)) {
-      return WEAPON_SLOT_MAP[2];
+      return 2;
     }
     if (Phaser.Input.Keyboard.JustDown(this.combatKeys.slot3)) {
-      return WEAPON_SLOT_MAP[3];
+      return 3;
     }
     return null;
+  }
+
+  public consumeWeaponSwitch(): WeaponId | null {
+    const slot = this.consumeSlotSwitch();
+    return slot ? WEAPON_SLOT_MAP[slot] : null;
   }
 
   public consumeReloadPressed(): boolean {

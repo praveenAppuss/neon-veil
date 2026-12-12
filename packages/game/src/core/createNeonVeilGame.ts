@@ -2,8 +2,12 @@ import Phaser from 'phaser';
 import {
   BRIDGE_EVENT_NAMES,
   SCENE_KEYS,
+  type EnvironmentId,
   type GameSettings,
   type SceneKey,
+  type SkillLevelsMap,
+  type WeaponId,
+  type WeaponUpgradesMap,
 } from '@neon-veil/shared';
 import { GameBridge } from '../bridge/GameBridge';
 import { createPhaserConfig } from '../config/gameConfig';
@@ -11,6 +15,7 @@ import { BootScene } from '../scenes/BootScene';
 import { ForgottenDistrictScene } from '../scenes/ForgottenDistrictScene';
 import { MainMenuScene } from '../scenes/MainMenuScene';
 import { PreloaderScene } from '../scenes/PreloaderScene';
+import { audioManager } from '../systems/AudioManager';
 
 export interface NeonVeilGameInstance {
   game: Phaser.Game;
@@ -26,8 +31,12 @@ export interface CreateNeonVeilGameOptions {
   bridge?: GameBridge;
   initialScene?: SceneKey;
   initialSettings?: GameSettings;
+  initialEnvironmentId?: EnvironmentId;
   initialMissionId?: string;
   initialTotalXp?: number;
+  initialSkills?: SkillLevelsMap;
+  initialLoadout?: (WeaponId | null)[];
+  initialWeaponUpgrades?: WeaponUpgradesMap;
 }
 
 /**
@@ -49,11 +58,23 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
   if (options.initialSettings) {
     game.registry.set('settings', options.initialSettings);
   }
+  if (options.initialEnvironmentId) {
+    game.registry.set('initialEnvironmentId', options.initialEnvironmentId);
+  }
   if (options.initialMissionId) {
     game.registry.set('initialMissionId', options.initialMissionId);
   }
   if (typeof options.initialTotalXp === 'number') {
     game.registry.set('initialTotalXp', options.initialTotalXp);
+  }
+  if (options.initialSkills) {
+    game.registry.set('initialSkills', options.initialSkills);
+  }
+  if (options.initialLoadout) {
+    game.registry.set('initialLoadout', options.initialLoadout);
+  }
+  if (options.initialWeaponUpgrades) {
+    game.registry.set('initialWeaponUpgrades', options.initialWeaponUpgrades);
   }
 
   const unsubscribeResize = bridge.on(BRIDGE_EVENT_NAMES.UI_RESIZE_REQUEST, ({ width, height }) => {
@@ -70,6 +91,11 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
 
   const unsubscribeSettings = bridge.on(BRIDGE_EVENT_NAMES.UI_APPLY_SETTINGS, (nextSettings) => {
     game.registry.set('settings', nextSettings);
+    audioManager.applySettings(nextSettings);
+  });
+
+  const unsubscribeMusic = bridge.on(BRIDGE_EVENT_NAMES.UI_PLAY_MUSIC, ({ trackId }) => {
+    audioManager.transitionMusic(trackId);
   });
 
   return {
@@ -84,6 +110,8 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
       unsubscribeResize();
       unsubscribeNav();
       unsubscribeSettings();
+      unsubscribeMusic();
+      audioManager.stopAmbient();
       bridge.clear();
       game.destroy(true);
     },

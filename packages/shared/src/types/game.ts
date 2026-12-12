@@ -1,4 +1,5 @@
 import type { GraphicsQuality, ObjectiveType, SceneKey, WeaponId } from '../constants/game';
+import type { LevelProgressInfo, PlayerAttributes, SkillLevelsMap } from '../constants/progression';
 
 export type GameEngineStatus = 'idle' | 'booting' | 'preloading' | 'ready' | 'error';
 
@@ -26,6 +27,13 @@ export interface GameDistrictInfo {
   districtId: string;
   districtName: string;
   sectorLabel: string;
+  environmentId?: import('../constants/environments').EnvironmentId;
+}
+
+export interface EnvironmentEventPayload {
+  kind: 'hazard_damage' | 'door_unlocked' | 'environment_loaded';
+  label: string;
+  damageApplied?: number;
 }
 
 export interface PlayerHealthSnapshot {
@@ -44,6 +52,10 @@ export interface WeaponStatusSnapshot {
   reserveAmmo: number;
   isReloading: boolean;
   reloadProgress: number;
+  category?: import('../constants/weapons').WeaponCategory;
+  rarity?: import('../constants/weapons').WeaponRarity;
+  effectiveDamage?: number;
+  effectiveAccuracy?: number;
 }
 
 export interface EnemySummarySnapshot {
@@ -109,6 +121,7 @@ export interface MissionSnapshot {
   wave: MissionWaveSnapshot;
   xpEarned: number;
   totalPlayerXp: number;
+  levelProgress: LevelProgressInfo;
   latestNotification: MissionNotificationPayload | null;
 }
 
@@ -119,6 +132,27 @@ export interface MissionCompletedPayload {
   objectivesCompleted: number;
   totalObjectives: number;
   rewards: MissionRewardSummary;
+  totalPlayerXp: number;
+  levelProgress: LevelProgressInfo;
+  rewardClaimId: string;
+  weaponCreditsEarned?: number;
+  unlockedWeaponIds?: WeaponId[];
+}
+
+export interface WeaponUnlockedPayload {
+  weaponIds: WeaponId[];
+  source: string;
+}
+
+export interface WeaponLoadoutUpdatePayload {
+  equippedLoadout: (WeaponId | null)[];
+  weaponUpgrades: import('../constants/weapons').WeaponUpgradesMap;
+}
+
+export interface LevelUpPayload {
+  previousLevel: number;
+  newLevel: number;
+  upgradePointsGained: number;
   totalPlayerXp: number;
 }
 
@@ -135,16 +169,40 @@ export interface MissionFailedPayload {
 export interface PlayerProgressionSnapshot {
   totalXp: number;
   level: number;
+  currentLevelXp: number;
+  xpForNextLevel: number;
+  upgradePoints: number;
+  skillLevels: SkillLevelsMap;
+  attributes: PlayerAttributes;
   completedMissionIds: string[];
   currentMissionId: string;
   missionsCompletedCount: number;
   totalEliminations: number;
+  weaponCredits: number;
+  ownedWeaponIds: WeaponId[];
+  equippedLoadout: (WeaponId | null)[];
+  weaponUpgrades: import('../constants/weapons').WeaponUpgradesMap;
+  weaponUnlockHistory: import('../constants/weapons').WeaponUnlockRecord[];
+  unlockedEnvironmentIds?: import('../constants/environments').EnvironmentId[];
+  unlockedMissionIds?: string[];
+  currentEnvironmentId?: import('../constants/environments').EnvironmentId;
+  missionResults?: Record<string, import('../constants/environments').MissionCompletionRecord>;
+}
+
+export interface AuthUserSummary {
+  id: number;
+  username: string;
+  email: string;
 }
 
 export interface GameSettings {
   masterVolume: number;
   musicVolume: number;
   sfxVolume: number;
+  ambientVolume?: number;
+  muted?: boolean;
+  audioEnabled?: boolean;
   fullscreenPreferred: boolean;
   graphicsQuality: GraphicsQuality;
+  reducedMotion?: boolean;
 }

@@ -7,11 +7,18 @@ import {
   RefreshCw,
   Shield,
   Sparkles,
+  Volume2,
+  VolumeX,
   Waves,
 } from 'lucide-react';
 import {
   GAME_IDENTITY,
+  WEAPON_CATALOG,
+  WEAPON_RARITY_META,
+  computeLevelProgress,
   type CombatHudSnapshot,
+  type EnvironmentEventPayload,
+  type LevelUpPayload,
   type MissionSnapshot,
 } from '@neon-veil/shared';
 
@@ -22,6 +29,11 @@ interface GameHudOverlayProps {
   mission: MissionSnapshot | null;
   playerLevel: number;
   savedTotalXp: number;
+  upgradePoints: number;
+  levelUpEvent: LevelUpPayload | null;
+  environmentEvent?: EnvironmentEventPayload | null;
+  isMuted?: boolean;
+  onToggleMute?: () => void;
   isPaused: boolean;
   isEnded: boolean;
   onPauseClick: () => void;
@@ -45,6 +57,11 @@ export function GameHudOverlay({
   mission,
   playerLevel,
   savedTotalXp,
+  upgradePoints,
+  levelUpEvent,
+  environmentEvent = null,
+  isMuted = false,
+  onToggleMute,
   isPaused,
   isEnded,
   onPauseClick,
@@ -53,6 +70,11 @@ export function GameHudOverlay({
   const hpPercent = Math.max(0, Math.min(100, (health.hp / Math.max(1, health.maxHp)) * 100));
   const lowHealth = hpPercent <= 30;
   const effectiveXp = mission ? mission.totalPlayerXp : savedTotalXp;
+  const liveLevelProgress = mission?.levelProgress ?? computeLevelProgress(effectiveXp);
+  const displayLevel = Math.max(playerLevel, liveLevelProgress.level);
+  const xpProgressPercent = Math.min(100, Math.round(liveLevelProgress.progressRatio * 100));
+  const weaponMeta = WEAPON_CATALOG[weapon.weaponId] ?? WEAPON_CATALOG.pistol;
+  const weaponRarity = WEAPON_RARITY_META[weapon.rarity ?? weaponMeta.rarity];
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-4 sm:p-5">
@@ -69,8 +91,24 @@ export function GameHudOverlay({
               <span className="text-veil-cyan">{GAME_IDENTITY.shortTitle}</span>
               <span data-testid="hud-player-xp" className="inline-flex items-center gap-1 text-purple-300">
                 <Sparkles className="h-3 w-3" />
-                LVL {playerLevel} // {effectiveXp} XP
+                LVL {displayLevel} // {effectiveXp} XP
               </span>
+            </div>
+            <div className="mt-1 flex items-center justify-between gap-2 font-mono text-[9px] text-veil-muted">
+              <span>
+                Next Lvl: {liveLevelProgress.currentLevelXp}/{liveLevelProgress.xpForNextLevel}
+              </span>
+              {upgradePoints > 0 ? (
+                <span className="rounded border border-purple-400/40 bg-purple-500/20 px-1.5 py-0.5 text-purple-200">
+                  {upgradePoints} PT READY
+                </span>
+              ) : null}
+            </div>
+            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-slate-800/90">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-purple-400 to-cyan-400 transition-all duration-200"
+                style={{ width: `${xpProgressPercent}%` }}
+              />
             </div>
             <h2 className="mt-0.5 font-display text-base font-bold uppercase tracking-[0.14em] text-white sm:text-lg">
               {districtName}
@@ -143,21 +181,53 @@ export function GameHudOverlay({
           ) : null}
         </div>
 
-        {/* Center Notification Banner */}
-        {mission?.latestNotification ? (
-          <div
-            key={mission.latestNotification.id}
-            data-testid="hud-mission-notification"
-            className={`nv-screen-enter hidden rounded border px-4 py-2 text-center font-mono backdrop-blur-md md:block ${
-              NOTIF_TONE_CLASSES[mission.latestNotification.tone]
-            }`}
-          >
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em]">
-              {mission.latestNotification.title}
-            </p>
-            <p className="text-xs text-white/90">{mission.latestNotification.message}</p>
-          </div>
-        ) : null}
+        {/* Center Notification & Level-Up Banner */}
+        <div className="flex flex-col items-center gap-2">
+          {levelUpEvent ? (
+            <div
+              data-testid="hud-level-up-banner"
+              className="nv-skill-unlock rounded border border-purple-300/75 bg-purple-950/85 px-5 py-2 text-center font-mono shadow-neon-violet backdrop-blur-md"
+            >
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-cyan-300">
+                Level Up // Rank {levelUpEvent.newLevel}
+              </p>
+              <p className="text-xs font-semibold text-white">
+                +{levelUpEvent.upgradePointsGained} Skill Upgrade Point
+                {levelUpEvent.upgradePointsGained > 1 ? 's' : ''} Earned
+              </p>
+            </div>
+          ) : null}
+
+          {mission?.latestNotification ? (
+            <div
+              key={mission.latestNotification.id}
+              data-testid="hud-mission-notification"
+              className={`nv-screen-enter hidden rounded border px-4 py-2 text-center font-mono backdrop-blur-md md:block ${
+                NOTIF_TONE_CLASSES[mission.latestNotification.tone]
+              }`}
+            >
+              <p className="text-[10px] font-bold uppercase tracking-[0.24em]">
+                {mission.latestNotification.title}
+              </p>
+              <p className="text-xs text-white/90">{mission.latestNotification.message}</p>
+            </div>
+          ) : null}
+
+          {environmentEvent && environmentEvent.kind !== 'environment_loaded' ? (
+            <div
+              data-testid="hud-environment-event"
+              className={`rounded border px-3.5 py-1.5 text-center font-mono text-[11px] backdrop-blur-md ${
+                environmentEvent.kind === 'hazard_damage'
+                  ? 'border-rose-400/60 bg-rose-950/75 text-rose-200'
+                  : 'border-emerald-400/60 bg-emerald-950/75 text-emerald-200'
+              }`}
+            >
+              {environmentEvent.kind === 'hazard_damage'
+                ? `HAZARD: ${environmentEvent.label} (-${environmentEvent.damageApplied ?? 0} HP)`
+                : `SECURITY OVERRIDE: ${environmentEvent.label} OPEN`}
+            </div>
+          ) : null}
+        </div>
 
         {/* Right Column: Wave Info, Nearby Threats, Pause */}
         <div className="flex flex-wrap items-center gap-2.5">
@@ -189,6 +259,24 @@ export function GameHudOverlay({
               {enemies.nearbyCount}
             </span>
           </div>
+
+          {onToggleMute ? (
+            <button
+              type="button"
+              data-testid="hud-mute-toggle"
+              onClick={onToggleMute}
+              aria-label={isMuted ? 'Unmute Audio' : 'Mute Audio'}
+              aria-pressed={isMuted}
+              className={`pointer-events-auto inline-flex items-center gap-1.5 rounded border px-3 py-2 font-mono text-xs uppercase tracking-wider backdrop-blur-md transition-colors ${
+                isMuted
+                  ? 'border-rose-400/55 bg-rose-950/75 text-rose-200'
+                  : 'border-white/20 bg-veil-charcoal/85 text-slate-200 hover:border-cyan-300 hover:text-cyan-200'
+              }`}
+            >
+              {isMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{isMuted ? 'Muted' : 'Audio'}</span>
+            </button>
+          ) : null}
 
           <button
             type="button"
@@ -241,10 +329,18 @@ export function GameHudOverlay({
         <div className="flex items-center gap-4">
           <div className="nv-chamfer-panel border border-cyan-400/30 bg-veil-charcoal/85 px-4 py-2.5 backdrop-blur-md">
             <div className="flex items-center justify-between gap-4">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-purple-300">
-                <Crosshair className="h-3 w-3 text-veil-cyan" />
-                Slot {weapon.slotNumber}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-purple-300">
+                  <Crosshair className="h-3 w-3 text-veil-cyan" />
+                  Slot {weapon.slotNumber}
+                </span>
+                <span
+                  data-testid="hud-weapon-rarity"
+                  className={`rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase ${weaponRarity.badgeBorderClass} ${weaponRarity.badgeBgClass} ${weaponRarity.badgeTextClass}`}
+                >
+                  {weaponRarity.label}
+                </span>
+              </div>
               {weapon.isReloading ? (
                 <span
                   data-testid="hud-reloading-badge"
