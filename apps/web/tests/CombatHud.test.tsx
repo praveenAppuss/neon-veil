@@ -81,12 +81,12 @@ describe('Combat HUD and Game Over flow', () => {
       });
     });
 
-    expect(screen.getByTestId('game-over-overlay')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /neural flatline/i })).toBeInTheDocument();
+    expect(screen.getByTestId('mission-failure-overlay')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /mission failed/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /pause game/i })).toBeDisabled();
 
-    fireEvent.click(screen.getByRole('button', { name: /restart district/i }));
+    fireEvent.click(screen.getByRole('button', { name: /^retry$/i }));
     expect(restartSpy).toHaveBeenCalledTimes(1);
-    expect(screen.queryByTestId('game-over-overlay')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('mission-failure-overlay')).not.toBeInTheDocument();
   });
 });
