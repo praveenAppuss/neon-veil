@@ -26,6 +26,7 @@ export { ProjectileSystem } from './systems/ProjectileSystem';
 export { EnemyAISystem } from './systems/EnemyAISystem';
 export { CombatVfxSystem } from './systems/CombatVfxSystem';
 export { CombatAudioSystem, type CombatAudioCue } from './systems/CombatAudioSystem';
+export { PlayerStatsSystem } from './systems/PlayerStatsSystem';
 export { MissionManager, computeLevelFromXp } from './systems/MissionManager';
 export { WaveManager, type WaveManagerCallbacks } from './systems/WaveManager';
 export { MissionInteractables } from './entities/MissionInteractables';

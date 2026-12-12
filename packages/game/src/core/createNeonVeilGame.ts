@@ -4,6 +4,7 @@ import {
   SCENE_KEYS,
   type GameSettings,
   type SceneKey,
+  type SkillLevelsMap,
 } from '@neon-veil/shared';
 import { GameBridge } from '../bridge/GameBridge';
 import { createPhaserConfig } from '../config/gameConfig';
@@ -28,6 +29,7 @@ export interface CreateNeonVeilGameOptions {
   initialSettings?: GameSettings;
   initialMissionId?: string;
   initialTotalXp?: number;
+  initialSkills?: SkillLevelsMap;
 }
 
 /**
@@ -54,6 +56,9 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
   }
   if (typeof options.initialTotalXp === 'number') {
     game.registry.set('initialTotalXp', options.initialTotalXp);
+  }
+  if (options.initialSkills) {
+    game.registry.set('initialSkills', options.initialSkills);
   }
 
   const unsubscribeResize = bridge.on(BRIDGE_EVENT_NAMES.UI_RESIZE_REQUEST, ({ width, height }) => {

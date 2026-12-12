@@ -5,6 +5,7 @@ import {
   DISTRICT_METADATA,
   SCENE_KEYS,
   type GameSettings,
+  type SkillLevelsMap,
 } from '@neon-veil/shared';
 import type { GameBridge } from '../bridge/GameBridge';
 import { MissionInteractables } from '../entities/MissionInteractables';
@@ -48,6 +49,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     const settings = this.registry.get('settings') as GameSettings | undefined;
     const missionId = (this.registry.get('initialMissionId') as string | undefined) ?? DEFAULT_MISSION_ID;
     const priorXp = (this.registry.get('initialTotalXp') as number | undefined) ?? 0;
+    const initialSkills = this.registry.get('initialSkills') as SkillLevelsMap | undefined;
 
     const { worldWidth, worldHeight, playerSpawn } = FORGOTTEN_DISTRICT_MAP;
     this.physics.world.setBounds(0, 0, worldWidth, worldHeight);
@@ -78,6 +80,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       settings,
       {
         spawnInitialEnemies: false,
+        initialSkills,
         onEnemyDefeated: () => {
           this.handleEnemyDefeated();
         },
@@ -129,7 +132,11 @@ export class ForgottenDistrictScene extends Phaser.Scene {
         this.registry.set('initialMissionId', nextId);
         this.scene.restart();
       });
-      this.unsubscribers.push(offPause, offSettings, offRestart, offStartMission);
+      const offSkills = this.bridge.on(BRIDGE_EVENT_NAMES.UI_APPLY_SKILLS, (nextSkills) => {
+        this.registry.set('initialSkills', nextSkills);
+        this.combatSystem?.applySkillLevels(nextSkills);
+      });
+      this.unsubscribers.push(offPause, offSettings, offRestart, offStartMission, offSkills);
     }
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
@@ -279,6 +286,10 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       return;
     }
     this.missionManager.updateWaveSnapshot(this.waveManager.getSnapshot());
+    const levelUp = this.missionManager.consumeLevelUpEvent();
+    if (levelUp) {
+      this.bridge.emit(BRIDGE_EVENT_NAMES.GAME_LEVEL_UP, levelUp);
+    }
     this.bridge.emit(BRIDGE_EVENT_NAMES.GAME_MISSION_UPDATED, this.missionManager.getSnapshot());
   }
 
