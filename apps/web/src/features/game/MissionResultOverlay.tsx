@@ -1,8 +1,19 @@
-import { ArrowRight, CheckCircle2, Home, RotateCcw, Skull, Sparkles, Trophy } from 'lucide-react';
+import {
+  ArrowRight,
+  CheckCircle2,
+  Crosshair,
+  Home,
+  RotateCcw,
+  Skull,
+  Sparkles,
+  Trophy,
+} from 'lucide-react';
 import {
   GAME_IDENTITY,
+  WEAPON_CATALOG,
   type MissionCompletedPayload,
   type MissionFailedPayload,
+  type WeaponId,
 } from '@neon-veil/shared';
 
 interface MissionResultOverlayProps {
@@ -10,8 +21,10 @@ interface MissionResultOverlayProps {
   failed: MissionFailedPayload | null;
   agentLevel: number;
   upgradePoints: number;
+  unlockedWeaponIds?: WeaponId[];
   onContinueNextMission: (nextMissionId: string) => void;
   onReplayOrRetry: () => void;
+  onOpenArsenal?: () => void;
   onOpenSkills: () => void;
   onMainMenu: () => void;
 }
@@ -25,8 +38,10 @@ export function MissionResultOverlay({
   failed,
   agentLevel,
   upgradePoints,
+  unlockedWeaponIds = [],
   onContinueNextMission,
   onReplayOrRetry,
+  onOpenArsenal,
   onOpenSkills,
   onMainMenu,
 }: MissionResultOverlayProps) {
@@ -100,7 +115,25 @@ export function MissionResultOverlay({
                 LVL {agentLevel} // {completed.totalPlayerXp} Total XP ({upgradePoints} PT)
               </span>
             </div>
+            <div className="flex justify-between text-[11px] text-amber-300">
+              <span>Weapon Credits Earned</span>
+              <span>
+                +{completed.weaponCreditsEarned ?? 90 + completed.rewards.enemiesEliminated * 15} CR
+              </span>
+            </div>
           </div>
+
+          {unlockedWeaponIds.length > 0 ? (
+            <div
+              data-testid="mission-weapon-unlock-banner"
+              className="mt-3 rounded border border-cyan-400/45 bg-cyan-950/45 px-4 py-2.5 font-mono text-xs text-cyan-100"
+            >
+              <span className="font-bold uppercase tracking-wider text-cyan-300">
+                Arsenal Unlocked:{' '}
+              </span>
+              {unlockedWeaponIds.map((id) => WEAPON_CATALOG[id].name).join(', ')}
+            </div>
+          ) : null}
 
           <div className="mt-6 flex flex-col gap-2.5 sm:flex-row">
             {completed.nextMissionId ? (
@@ -122,6 +155,17 @@ export function MissionResultOverlay({
                 <ArrowRight className="h-4 w-4 text-veil-cyan" />
               </button>
             )}
+
+            {onOpenArsenal ? (
+              <button
+                type="button"
+                onClick={onOpenArsenal}
+                className="inline-flex items-center justify-center gap-2 rounded border border-cyan-400/50 bg-cyan-500/15 px-4 py-3 font-mono text-xs uppercase tracking-wider text-cyan-200 transition-all hover:border-cyan-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+              >
+                <Crosshair className="h-3.5 w-3.5" />
+                <span>Arsenal</span>
+              </button>
+            ) : null}
 
             <button
               type="button"

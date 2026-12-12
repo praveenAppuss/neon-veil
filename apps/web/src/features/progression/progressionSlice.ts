@@ -1,17 +1,27 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import {
+  DEFAULT_EQUIPPED_LOADOUT,
   DEFAULT_MISSION_ID,
   SKILL_CATALOG,
+  STARTER_WEAPON_IDS,
+  WEAPON_IDS,
+  canPurchaseWeaponUpgrade,
   computeLevelProgress,
   computePlayerAttributes,
   computeTotalPointsSpent,
   createDefaultSkillLevels,
+  evaluateWeaponUnlocks,
   getSkillUpgradeCost,
   normalizeSkillLevels,
+  normalizeWeaponUpgradeLevels,
   type AuthUserSummary,
   type MissionCompletedPayload,
   type PlayerProgressionSnapshot,
   type SkillId,
+  type WeaponId,
+  type WeaponUnlockRecord,
+  type WeaponUpgradeStatId,
+  type WeaponUpgradesMap,
 } from '@neon-veil/shared';
 import {
   loginAccount,
@@ -21,12 +31,50 @@ import {
   type RegisterPayload,
 } from '../../services/authService';
 import {
+  equipWeaponOnBackend,
   fetchBackendProgression,
   purchaseUpgradeOnBackend,
+  purchaseWeaponUpgradeOnBackend,
   syncMissionCompletionToBackend,
 } from '../../services/progressionService';
 
 export const PROGRESSION_STORAGE_KEY = 'neon_veil_progression_v1';
+
+function isValidWeaponId(value: unknown): value is WeaponId {
+  return typeof value === 'string' && (WEAPON_IDS as readonly string[]).includes(value);
+}
+
+function buildStarterUnlockHistory(): WeaponUnlockRecord[] {
+  return STARTER_WEAPON_IDS.map((weaponId) => ({
+    weaponId,
+    unlockedAt: 'Initial Deployment',
+    source: 'Starter Issue',
+  }));
+}
+
+function normalizeLoadout(raw?: Array<WeaponId | null> | null): (WeaponId | null)[] {
+  const base: (WeaponId | null)[] = Array.isArray(raw)
+    ? [0, 1, 2].map((idx) => (isValidWeaponId(raw[idx]) ? raw[idx] : null))
+    : [...DEFAULT_EQUIPPED_LOADOUT];
+  if (base.every((slot) => slot === null)) {
+    return [...DEFAULT_EQUIPPED_LOADOUT];
+  }
+  return base;
+}
+
+function normalizeUpgradesMap(raw?: WeaponUpgradesMap | null): WeaponUpgradesMap {
+  const result: WeaponUpgradesMap = {};
+  if (!raw || typeof raw !== 'object') {
+    return result;
+  }
+  for (const weaponId of WEAPON_IDS) {
+    const entry = raw[weaponId];
+    if (entry) {
+      result[weaponId] = normalizeWeaponUpgradeLevels(entry);
+    }
+  }
+  return result;
+}
 
 function buildDefaultSnapshot(): PlayerProgressionSnapshot {
   const skills = createDefaultSkillLevels();
@@ -43,6 +91,11 @@ function buildDefaultSnapshot(): PlayerProgressionSnapshot {
     currentMissionId: DEFAULT_MISSION_ID,
     missionsCompletedCount: 0,
     totalEliminations: 0,
+    weaponCredits: 100,
+    ownedWeaponIds: [...STARTER_WEAPON_IDS],
+    equippedLoadout: [...DEFAULT_EQUIPPED_LOADOUT],
+    weaponUpgrades: {},
+    weaponUnlockHistory: buildStarterUnlockHistory(),
   };
 }
 
@@ -51,11 +104,15 @@ export const DEFAULT_PROGRESSION: PlayerProgressionSnapshot = buildDefaultSnapsh
 export interface ProgressionState extends PlayerProgressionSnapshot {
   syncStatus: 'idle' | 'syncing' | 'synced' | 'offline';
   processedClaimIds: string[];
+  processedWeaponTxIds: string[];
   authUser: AuthUserSummary | null;
   authStatus: 'idle' | 'loading' | 'authenticated' | 'error';
   authError: string | null;
   upgradeError: string | null;
   lastUpgradedSkillId: SkillId | null;
+  weaponUpgradeError: string | null;
+  lastUpgradedWeaponId: WeaponId | null;
+  lastUnlockedWeaponIds: WeaponId[];
 }
 
 export function loadPersistedProgression(): PlayerProgressionSnapshot {
@@ -79,6 +136,42 @@ export function loadPersistedProgression(): PlayerProgressionSnapshot {
         ? Math.min(lvl.level - 1, parsed.upgradePoints)
         : derivedAvailable;
 
+    const completedMissionIds = Array.isArray(parsed.completedMissionIds)
+      ? parsed.completedMissionIds.filter((id): id is string => typeof id === 'string')
+      : [];
+
+    const ownedSet = new Set<WeaponId>(STARTER_WEAPON_IDS);
+    if (Array.isArray(parsed.ownedWeaponIds)) {
+      for (const w of parsed.ownedWeaponIds) {
+        if (isValidWeaponId(w)) {
+          ownedSet.add(w);
+        }
+      }
+    }
+    const derivedUnlocks = evaluateWeaponUnlocks({
+      ownedWeaponIds: [...ownedSet],
+      totalXp,
+      level: lvl.level,
+      completedMissionIds,
+    });
+    for (const w of derivedUnlocks) {
+      ownedSet.add(w);
+    }
+
+    const ownedWeaponIds = [...ownedSet];
+    const filteredLoadout: (WeaponId | null)[] = normalizeLoadout(parsed.equippedLoadout).map(
+      (w): WeaponId | null => (w && ownedSet.has(w) ? w : null),
+    );
+    const equippedLoadout: (WeaponId | null)[] = filteredLoadout.every((w) => w === null)
+      ? [...DEFAULT_EQUIPPED_LOADOUT]
+      : filteredLoadout;
+
+    const weaponUnlockHistory: WeaponUnlockRecord[] = Array.isArray(parsed.weaponUnlockHistory)
+      ? parsed.weaponUnlockHistory.filter((item): item is WeaponUnlockRecord =>
+          Boolean(item && isValidWeaponId(item.weaponId)),
+        )
+      : buildStarterUnlockHistory();
+
     return {
       totalXp,
       level: lvl.level,
@@ -87,9 +180,7 @@ export function loadPersistedProgression(): PlayerProgressionSnapshot {
       upgradePoints,
       skillLevels,
       attributes: computePlayerAttributes(skillLevels),
-      completedMissionIds: Array.isArray(parsed.completedMissionIds)
-        ? parsed.completedMissionIds.filter((id): id is string => typeof id === 'string')
-        : [],
+      completedMissionIds,
       currentMissionId:
         typeof parsed.currentMissionId === 'string' && parsed.currentMissionId.length > 0
           ? parsed.currentMissionId
@@ -102,6 +193,14 @@ export function loadPersistedProgression(): PlayerProgressionSnapshot {
         typeof parsed.totalEliminations === 'number' && parsed.totalEliminations >= 0
           ? parsed.totalEliminations
           : 0,
+      weaponCredits:
+        typeof parsed.weaponCredits === 'number' && parsed.weaponCredits >= 0
+          ? parsed.weaponCredits
+          : 100,
+      ownedWeaponIds,
+      equippedLoadout,
+      weaponUpgrades: normalizeUpgradesMap(parsed.weaponUpgrades),
+      weaponUnlockHistory,
     };
   } catch {
     return buildDefaultSnapshot();
@@ -113,7 +212,7 @@ function saveProgressionLocally(snapshot: PlayerProgressionSnapshot): void {
     return;
   }
   try {
-    // Store only non-sensitive gameplay progression (XP, level, skills, mission IDs).
+    // Store only non-sensitive gameplay progression (XP, level, skills, arsenal loadout).
     window.localStorage.setItem(PROGRESSION_STORAGE_KEY, JSON.stringify(snapshot));
   } catch {
     // Ignore storage quota errors safely.
@@ -133,6 +232,11 @@ function toSnapshot(state: ProgressionState): PlayerProgressionSnapshot {
     currentMissionId: state.currentMissionId,
     missionsCompletedCount: state.missionsCompletedCount,
     totalEliminations: state.totalEliminations,
+    weaponCredits: state.weaponCredits,
+    ownedWeaponIds: [...state.ownedWeaponIds],
+    equippedLoadout: [...state.equippedLoadout],
+    weaponUpgrades: normalizeUpgradesMap(state.weaponUpgrades),
+    weaponUnlockHistory: [...state.weaponUnlockHistory],
   };
 }
 
@@ -148,6 +252,19 @@ function applySnapshotToState(state: ProgressionState, snap: PlayerProgressionSn
   state.currentMissionId = snap.currentMissionId;
   state.missionsCompletedCount = snap.missionsCompletedCount;
   state.totalEliminations = snap.totalEliminations;
+  state.weaponCredits = typeof snap.weaponCredits === 'number' ? snap.weaponCredits : state.weaponCredits;
+  state.ownedWeaponIds = Array.isArray(snap.ownedWeaponIds)
+    ? [...snap.ownedWeaponIds]
+    : state.ownedWeaponIds;
+  state.equippedLoadout = Array.isArray(snap.equippedLoadout)
+    ? normalizeLoadout(snap.equippedLoadout)
+    : state.equippedLoadout;
+  state.weaponUpgrades = snap.weaponUpgrades
+    ? normalizeUpgradesMap(snap.weaponUpgrades)
+    : state.weaponUpgrades;
+  state.weaponUnlockHistory = Array.isArray(snap.weaponUnlockHistory)
+    ? [...snap.weaponUnlockHistory]
+    : state.weaponUnlockHistory;
 }
 
 function createInitialState(): ProgressionState {
@@ -155,11 +272,15 @@ function createInitialState(): ProgressionState {
     ...loadPersistedProgression(),
     syncStatus: 'idle',
     processedClaimIds: [],
+    processedWeaponTxIds: [],
     authUser: null,
     authStatus: 'idle',
     authError: null,
     upgradeError: null,
     lastUpgradedSkillId: null,
+    weaponUpgradeError: null,
+    lastUpgradedWeaponId: null,
+    lastUnlockedWeaponIds: [],
   };
 }
 
@@ -221,6 +342,92 @@ export const purchaseSkillUpgrade = createAsyncThunk<
   return { mode: 'local', skillId };
 });
 
+export const equipWeaponToSlot = createAsyncThunk<
+  | { mode: 'backend'; snapshot: PlayerProgressionSnapshot }
+  | { mode: 'local'; weaponId: WeaponId | null; slotIndex: 0 | 1 | 2 },
+  { weaponId: WeaponId | null; slotIndex: 0 | 1 | 2 },
+  { state: { progression: ProgressionState }; rejectValue: string }
+>('progression/equipWeaponToSlot', async ({ weaponId, slotIndex }, { getState, rejectWithValue }) => {
+  const state = getState().progression;
+  if (weaponId !== null && !state.ownedWeaponIds.includes(weaponId)) {
+    return rejectWithValue('Weapon is still locked.');
+  }
+
+  if (weaponId === null) {
+    const remaining = state.equippedLoadout.filter((item, idx) => idx !== slotIndex && item !== null);
+    if (remaining.length === 0) {
+      return rejectWithValue('At least one weapon must remain equipped.');
+    }
+  }
+
+  if (state.authUser) {
+    try {
+      const snapshot = await equipWeaponOnBackend({ weapon_id: weaponId, slot_index: slotIndex });
+      return { mode: 'backend', snapshot };
+    } catch (error) {
+      return rejectWithValue(
+        error instanceof Error ? error.message : 'Unable to update weapon loadout on backend.',
+      );
+    }
+  }
+
+  return { mode: 'local', weaponId, slotIndex };
+});
+
+export const purchaseWeaponUpgrade = createAsyncThunk<
+  | { mode: 'backend'; snapshot: PlayerProgressionSnapshot; weaponId: WeaponId }
+  | {
+      mode: 'local';
+      weaponId: WeaponId;
+      statId: WeaponUpgradeStatId;
+      cost: number;
+      transactionId: string;
+    },
+  { weaponId: WeaponId; statId: WeaponUpgradeStatId },
+  { state: { progression: ProgressionState }; rejectValue: string }
+>(
+  'progression/purchaseWeaponUpgrade',
+  async ({ weaponId, statId }, { getState, rejectWithValue }) => {
+    const state = getState().progression;
+    const validation = canPurchaseWeaponUpgrade({
+      owned: state.ownedWeaponIds.includes(weaponId),
+      upgrades: state.weaponUpgrades[weaponId],
+      stat: statId,
+      weaponCredits: state.weaponCredits,
+      playerLevel: state.level,
+    });
+
+    if (!validation.allowed) {
+      return rejectWithValue(validation.reason ?? 'Upgrade unavailable.');
+    }
+
+    const transactionId = `wu-${weaponId}-${statId}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    if (state.authUser) {
+      try {
+        const snapshot = await purchaseWeaponUpgradeOnBackend({
+          weapon_id: weaponId,
+          stat_id: statId,
+          transaction_id: transactionId,
+        });
+        return { mode: 'backend', snapshot, weaponId };
+      } catch (error) {
+        return rejectWithValue(
+          error instanceof Error ? error.message : 'Unable to validate weapon upgrade on backend.',
+        );
+      }
+    }
+
+    return {
+      mode: 'local',
+      weaponId,
+      statId,
+      cost: validation.cost,
+      transactionId,
+    };
+  },
+);
+
 export const loginAndSyncProgression = createAsyncThunk<
   { user: AuthUserSummary; snapshot: PlayerProgressionSnapshot },
   LoginPayload,
@@ -274,6 +481,10 @@ export const progressionSlice = createSlice({
         state.upgradePoints += lvl.level - previousLevel;
       }
 
+      const creditsEarned =
+        payload.weaponCreditsEarned ?? 90 + payload.rewards.enemiesEliminated * 15;
+      state.weaponCredits += creditsEarned;
+
       state.missionsCompletedCount += 1;
       state.totalEliminations += payload.rewards.enemiesEliminated;
       if (!state.completedMissionIds.includes(payload.missionId)) {
@@ -282,6 +493,27 @@ export const progressionSlice = createSlice({
       if (payload.nextMissionId) {
         state.currentMissionId = payload.nextMissionId;
       }
+
+      const newlyUnlocked = evaluateWeaponUnlocks({
+        ownedWeaponIds: state.ownedWeaponIds,
+        totalXp: state.totalXp,
+        level: state.level,
+        completedMissionIds: state.completedMissionIds,
+      });
+
+      if (newlyUnlocked.length > 0) {
+        const nowIso = new Date().toISOString();
+        for (const weaponId of newlyUnlocked) {
+          state.ownedWeaponIds.push(weaponId);
+          state.weaponUnlockHistory.push({
+            weaponId,
+            unlockedAt: nowIso,
+            source: `Mission: ${payload.missionTitle}`,
+          });
+        }
+      }
+      state.lastUnlockedWeaponIds = newlyUnlocked;
+
       saveProgressionLocally(toSnapshot(state));
     },
     setActiveMissionId(state, action: PayloadAction<string>) {
@@ -291,6 +523,11 @@ export const progressionSlice = createSlice({
     clearUpgradeFeedback(state) {
       state.upgradeError = null;
       state.lastUpgradedSkillId = null;
+    },
+    clearWeaponFeedback(state) {
+      state.weaponUpgradeError = null;
+      state.lastUpgradedWeaponId = null;
+      state.lastUnlockedWeaponIds = [];
     },
     logoutAccount(state) {
       logoutSession();
@@ -306,11 +543,15 @@ export const progressionSlice = createSlice({
         ...fresh,
         syncStatus: 'idle' as const,
         processedClaimIds: [],
+        processedWeaponTxIds: [],
         authUser: null,
         authStatus: 'idle' as const,
         authError: null,
         upgradeError: null,
         lastUpgradedSkillId: null,
+        weaponUpgradeError: null,
+        lastUpgradedWeaponId: null,
+        lastUnlockedWeaponIds: [],
       };
     },
   },
@@ -362,6 +603,62 @@ export const progressionSlice = createSlice({
       .addCase(purchaseSkillUpgrade.rejected, (state, action) => {
         state.upgradeError = action.payload ?? 'Skill upgrade failed.';
       })
+      .addCase(equipWeaponToSlot.pending, (state) => {
+        state.weaponUpgradeError = null;
+      })
+      .addCase(equipWeaponToSlot.fulfilled, (state, action) => {
+        state.weaponUpgradeError = null;
+        if (action.payload.mode === 'backend') {
+          state.syncStatus = 'synced';
+          applySnapshotToState(state, action.payload.snapshot);
+          saveProgressionLocally(action.payload.snapshot);
+        } else {
+          const { weaponId, slotIndex } = action.payload;
+          const nextLoadout = [...state.equippedLoadout];
+          if (weaponId === null) {
+            nextLoadout[slotIndex] = null;
+          } else {
+            const existingIdx = nextLoadout.indexOf(weaponId);
+            if (existingIdx >= 0 && existingIdx !== slotIndex) {
+              nextLoadout[existingIdx] = nextLoadout[slotIndex];
+            }
+            nextLoadout[slotIndex] = weaponId;
+          }
+          state.equippedLoadout = normalizeLoadout(nextLoadout);
+          saveProgressionLocally(toSnapshot(state));
+        }
+      })
+      .addCase(equipWeaponToSlot.rejected, (state, action) => {
+        state.weaponUpgradeError = action.payload ?? 'Unable to equip weapon.';
+      })
+      .addCase(purchaseWeaponUpgrade.pending, (state) => {
+        state.weaponUpgradeError = null;
+      })
+      .addCase(purchaseWeaponUpgrade.fulfilled, (state, action) => {
+        state.weaponUpgradeError = null;
+        state.lastUpgradedWeaponId = action.payload.weaponId;
+        if (action.payload.mode === 'backend') {
+          state.syncStatus = 'synced';
+          applySnapshotToState(state, action.payload.snapshot);
+          saveProgressionLocally(action.payload.snapshot);
+        } else {
+          const { weaponId, statId, cost, transactionId } = action.payload;
+          if (state.processedWeaponTxIds.includes(transactionId)) {
+            return;
+          }
+          if (state.weaponCredits >= cost) {
+            state.weaponCredits -= cost;
+            const currentRanks = normalizeWeaponUpgradeLevels(state.weaponUpgrades[weaponId]);
+            currentRanks[statId] += 1;
+            state.weaponUpgrades[weaponId] = currentRanks;
+            state.processedWeaponTxIds.push(transactionId);
+            saveProgressionLocally(toSnapshot(state));
+          }
+        }
+      })
+      .addCase(purchaseWeaponUpgrade.rejected, (state, action) => {
+        state.weaponUpgradeError = action.payload ?? 'Weapon upgrade failed.';
+      })
       .addCase(loginAndSyncProgression.pending, (state) => {
         state.authStatus = 'loading';
         state.authError = null;
@@ -399,6 +696,7 @@ export const {
   recordMissionCompletionLocal,
   setActiveMissionId,
   clearUpgradeFeedback,
+  clearWeaponFeedback,
   logoutAccount,
   resetProgression,
 } = progressionSlice.actions;

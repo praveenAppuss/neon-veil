@@ -11,6 +11,8 @@ import {
 } from 'lucide-react';
 import {
   GAME_IDENTITY,
+  WEAPON_CATALOG,
+  WEAPON_RARITY_META,
   computeLevelProgress,
   type CombatHudSnapshot,
   type LevelUpPayload,
@@ -62,6 +64,8 @@ export function GameHudOverlay({
   const liveLevelProgress = mission?.levelProgress ?? computeLevelProgress(effectiveXp);
   const displayLevel = Math.max(playerLevel, liveLevelProgress.level);
   const xpProgressPercent = Math.min(100, Math.round(liveLevelProgress.progressRatio * 100));
+  const weaponMeta = WEAPON_CATALOG[weapon.weaponId] ?? WEAPON_CATALOG.pistol;
+  const weaponRarity = WEAPON_RARITY_META[weapon.rarity ?? weaponMeta.rarity];
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-4 sm:p-5">
@@ -283,10 +287,18 @@ export function GameHudOverlay({
         <div className="flex items-center gap-4">
           <div className="nv-chamfer-panel border border-cyan-400/30 bg-veil-charcoal/85 px-4 py-2.5 backdrop-blur-md">
             <div className="flex items-center justify-between gap-4">
-              <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-purple-300">
-                <Crosshair className="h-3 w-3 text-veil-cyan" />
-                Slot {weapon.slotNumber}
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 font-mono text-[10px] uppercase tracking-[0.2em] text-purple-300">
+                  <Crosshair className="h-3 w-3 text-veil-cyan" />
+                  Slot {weapon.slotNumber}
+                </span>
+                <span
+                  data-testid="hud-weapon-rarity"
+                  className={`rounded border px-1.5 py-0.5 font-mono text-[9px] uppercase ${weaponRarity.badgeBorderClass} ${weaponRarity.badgeBgClass} ${weaponRarity.badgeTextClass}`}
+                >
+                  {weaponRarity.label}
+                </span>
+              </div>
               {weapon.isReloading ? (
                 <span
                   data-testid="hud-reloading-badge"

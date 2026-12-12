@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import {
   ArrowLeft,
   Award,
+  Crosshair,
   LogIn,
   LogOut,
   Play,
@@ -66,16 +67,26 @@ export function ProgressionPage() {
             <span>Main Menu</span>
           </Link>
 
-          <NeonButton
-            variant="primary"
-            onClick={() => {
-              audioFeedback.triggerConfirm();
-              navigate('/play');
-            }}
-          >
-            <Play className="h-3.5 w-3.5" />
-            <span>Deploy Mission</span>
-          </NeonButton>
+          <div className="flex items-center gap-2.5">
+            <Link
+              to="/arsenal"
+              className="inline-flex items-center gap-1.5 rounded border border-cyan-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-cyan-200 transition-colors hover:border-cyan-300"
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+              <span>Arsenal</span>
+            </Link>
+
+            <NeonButton
+              variant="primary"
+              onClick={() => {
+                audioFeedback.triggerConfirm();
+                navigate('/play');
+              }}
+            >
+              <Play className="h-3.5 w-3.5" />
+              <span>Deploy Mission</span>
+            </NeonButton>
+          </div>
         </>
       }
     >

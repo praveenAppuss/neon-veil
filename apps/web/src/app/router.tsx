@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
+import { ArsenalPage } from '../pages/ArsenalPage';
 import { CreditsPage } from '../pages/CreditsPage';
 import { EngineShellPage } from '../pages/EngineShellPage';
 import { IntroPage } from '../pages/IntroPage';
@@ -34,6 +35,10 @@ export const router = createBrowserRouter([
   {
     path: '/play',
     element: <PlayPage />,
+  },
+  {
+    path: '/arsenal',
+    element: <ArsenalPage />,
   },
   {
     path: '/progression',
