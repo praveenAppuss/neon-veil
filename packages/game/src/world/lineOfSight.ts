@@ -70,7 +70,16 @@ export function hasLineOfSight(
   return true;
 }
 
-export type EnemyBehaviorState = 'patrol' | 'chase' | 'attack' | 'retreat';
+export type EnemyBehaviorState =
+  | 'idle'
+  | 'patrol'
+  | 'detection'
+  | 'chase'
+  | 'attack'
+  | 'retreat'
+  | 'search'
+  | 'take_damage'
+  | 'death';
 
 export interface AiDecisionInput {
   distanceToPlayer: number;
@@ -79,24 +88,56 @@ export interface AiDecisionInput {
   preferredMinRange: number;
   hasLineOfSight: boolean;
   wasAlerted: boolean;
+  isDead?: boolean;
+  isStaggered?: boolean;
+  isIdleAtWaypoint?: boolean;
+  detectionTelegraphActive?: boolean;
+  hasSearchTarget?: boolean;
+  timeSinceLostSightMs?: number;
+  searchDurationMs?: number;
 }
 
 /**
- * Pure AI state selector ensuring enemies never attack through walls and
- * return to patrol when the player exits detection/leash range.
+ * Pure AI state selector managing all 9 tactical states while ensuring enemies
+ * never shoot through walls, search last known coordinates on lost sight,
+ * and return to patrol once leash/search timers expire.
  */
 export function selectEnemyBehavior(input: AiDecisionInput): EnemyBehaviorState {
+  if (input.isDead) {
+    return 'death';
+  }
+  if (input.isStaggered) {
+    return 'take_damage';
+  }
+  if (input.detectionTelegraphActive) {
+    return 'detection';
+  }
+
   const leashRadius = input.detectionRadius * 1.25;
   const inDetection = input.wasAlerted
     ? input.distanceToPlayer <= leashRadius
     : input.distanceToPlayer <= input.detectionRadius;
 
   if (!inDetection) {
-    return 'patrol';
+    if (
+      input.wasAlerted &&
+      input.hasSearchTarget &&
+      (input.timeSinceLostSightMs ?? Infinity) <= (input.searchDurationMs ?? 3200)
+    ) {
+      return 'search';
+    }
+    return input.isIdleAtWaypoint ? 'idle' : 'patrol';
   }
 
   if (!input.hasLineOfSight) {
-    return input.wasAlerted ? 'chase' : 'patrol';
+    if (
+      input.wasAlerted &&
+      input.hasSearchTarget &&
+      (input.timeSinceLostSightMs ?? 0) <= (input.searchDurationMs ?? 3200)
+    ) {
+      return 'search';
+    }
+    return input.wasAlerted ? 'chase' : input.isIdleAtWaypoint ? 'idle' : 'patrol';
   }
 
   if (input.distanceToPlayer < input.preferredMinRange) {
@@ -108,4 +149,33 @@ export function selectEnemyBehavior(input: AiDecisionInput): EnemyBehaviorState 
   }
 
   return 'chase';
+}
+
+/**
+ * Computes normalized movement vector toward a target, rotating by ±65 deg
+ * temporarily when stuck against a building corner so AI never permanently hangs.
+ */
+export function computeObstacleSteeredDirection(
+  fromX: number,
+  fromY: number,
+  targetX: number,
+  targetY: number,
+  isStuck: boolean,
+  stuckSign: 1 | -1 = 1,
+): { vxNorm: number; vyNorm: number } {
+  const dx = targetX - fromX;
+  const dy = targetY - fromY;
+  const dist = Math.hypot(dx, dy);
+  if (dist <= 0.0001) {
+    return { vxNorm: 0, vyNorm: 0 };
+  }
+
+  let angle = Math.atan2(dy, dx);
+  if (isStuck) {
+    angle += stuckSign * 1.13; // ~65 deg flank offset around wall corners
+  }
+  return {
+    vxNorm: Math.cos(angle),
+    vyNorm: Math.sin(angle),
+  };
 }
