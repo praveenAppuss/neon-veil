@@ -7,7 +7,7 @@ from app.db.base import Base, TimestampMixin
 
 
 class PlayerProgression(Base, TimestampMixin):
-    """Persists mission completion records, XP, and level progression."""
+    """Persists mission completion records, XP, level, upgrade points, and skills."""
 
     __tablename__ = "player_progressions"
 
@@ -15,6 +15,9 @@ class PlayerProgression(Base, TimestampMixin):
     profile_key: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
     total_xp: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     level: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    upgrade_points: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    skill_levels: Mapped[dict[str, int]] = mapped_column(JSON, default=dict, nullable=False)
+    processed_reward_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
     current_mission_id: Mapped[str] = mapped_column(
         String(96),
         default="mission-01-signal-breach",
