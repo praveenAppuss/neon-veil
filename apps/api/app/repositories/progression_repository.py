@@ -6,6 +6,15 @@ from sqlalchemy.orm import Session
 from app.models.progression import PlayerProgression
 from app.repositories.base import BaseRepository
 
+DEFAULT_SKILL_LEVELS: dict[str, int] = {
+    "health_boost": 0,
+    "combat_damage": 0,
+    "tactical_speed": 0,
+    "advanced_reload": 0,
+    "critical_strike": 0,
+    "defensive_armor": 0,
+}
+
 
 class ProgressionRepository(BaseRepository[PlayerProgression]):
     """Data access layer for PlayerProgression records."""
@@ -26,6 +35,9 @@ class ProgressionRepository(BaseRepository[PlayerProgression]):
             profile_key=profile_key,
             total_xp=0,
             level=1,
+            upgrade_points=0,
+            skill_levels=dict(DEFAULT_SKILL_LEVELS),
+            processed_reward_ids=[],
             current_mission_id="mission-01-signal-breach",
             completed_mission_ids=[],
             missions_completed_count=0,

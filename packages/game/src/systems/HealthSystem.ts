@@ -10,7 +10,7 @@ export interface HealthSystemConfig {
  * shared by the player and enemy units.
  */
 export class HealthSystem {
-  private readonly maxHp: number;
+  private maxHp: number;
   private readonly invulnerabilityDurationMs: number;
   private hp: number;
   private invulnerableUntilMs = -Infinity;
@@ -60,6 +60,17 @@ export class HealthSystem {
 
   public getMaxHp(): number {
     return this.maxHp;
+  }
+
+  public setMaxHp(nextMaxHp: number, healDifference = true): void {
+    const clamped = Math.max(1, Math.round(nextMaxHp));
+    const delta = clamped - this.maxHp;
+    this.maxHp = clamped;
+    if (healDifference && delta > 0 && !this.isDead()) {
+      this.hp = Math.min(this.maxHp, this.hp + delta);
+    } else {
+      this.hp = Math.min(this.maxHp, this.hp);
+    }
   }
 
   public getSnapshot(nowMs: number): PlayerHealthSnapshot {

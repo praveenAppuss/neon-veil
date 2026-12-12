@@ -6,6 +6,7 @@ import { IntroPage } from '../pages/IntroPage';
 import { LandingPage } from '../pages/LandingPage';
 import { MainMenuPage } from '../pages/MainMenuPage';
 import { PlayPage } from '../pages/PlayPage';
+import { ProgressionPage } from '../pages/ProgressionPage';
 import { SettingsPage } from '../pages/SettingsPage';
 import { SystemDiagnosticsPage } from '../pages/SystemDiagnosticsPage';
 
@@ -33,6 +34,10 @@ export const router = createBrowserRouter([
   {
     path: '/play',
     element: <PlayPage />,
+  },
+  {
+    path: '/progression',
+    element: <ProgressionPage />,
   },
   {
     path: '/settings',

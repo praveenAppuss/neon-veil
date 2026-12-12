@@ -4,16 +4,18 @@ import {
   DISTRICT_METADATA,
   type CombatHudSnapshot,
   type GameSettings,
+  type SkillLevelsMap,
 } from '@neon-veil/shared';
 import type { GameBridge } from '../bridge/GameBridge';
 import { EnemyUnit } from '../entities/EnemyUnit';
-import { PlayerCharacter } from '../entities/PlayerCharacter';
+import { PLAYER_MOVE_SPEED, PlayerCharacter } from '../entities/PlayerCharacter';
 import { CombatAudioSystem } from './CombatAudioSystem';
 import { CombatVfxSystem } from './CombatVfxSystem';
 import { DamageSystem } from './DamageSystem';
 import { EnemyAISystem } from './EnemyAISystem';
 import { HealthSystem } from './HealthSystem';
 import type { InputController } from './InputController';
+import { PlayerStatsSystem } from './PlayerStatsSystem';
 import { ProjectileSystem, type PooledProjectile } from './ProjectileSystem';
 import { WeaponSystem } from './WeaponSystem';
 
@@ -24,6 +26,7 @@ const HUD_SYNC_INTERVAL_MS = 100;
  * projectile collisions, enemy AI, player health/death, and HUD sync.
  */
 export class CombatSystem {
+  public readonly playerStats: PlayerStatsSystem;
   public readonly playerHealth: HealthSystem;
   public readonly weaponSystem: WeaponSystem;
   public readonly projectileSystem: ProjectileSystem;
@@ -51,6 +54,7 @@ export class CombatSystem {
     settings?: GameSettings,
     options?: {
       spawnInitialEnemies?: boolean;
+      initialSkills?: SkillLevelsMap;
       onEnemyDefeated?: () => void;
       onPlayerDied?: () => void;
     },
@@ -61,8 +65,14 @@ export class CombatSystem {
     this.bridge = bridge;
     this.onPlayerDied = options?.onPlayerDied;
 
-    this.playerHealth = new HealthSystem({ maxHp: 100, invulnerabilityDurationMs: 900 });
-    this.weaponSystem = new WeaponSystem();
+    this.playerStats = new PlayerStatsSystem(options?.initialSkills);
+    const attrs = this.playerStats.getAttributes();
+    this.playerHealth = new HealthSystem({
+      maxHp: this.playerStats.getEffectiveMaxHp(),
+      invulnerabilityDurationMs: 900,
+    });
+    this.weaponSystem = new WeaponSystem(attrs.reloadDurationMultiplier);
+    this.player.setMoveSpeed(this.playerStats.getEffectiveMoveSpeed(PLAYER_MOVE_SPEED));
     this.damageSystem = new DamageSystem();
     this.vfxSystem = new CombatVfxSystem(scene);
     this.audioSystem = new CombatAudioSystem();
@@ -118,8 +128,9 @@ export class CombatSystem {
             return;
           }
 
+          const rolled = this.playerStats.rollOutgoingPlayerDamage(proj.damage);
           const finalDamage = this.damageSystem.calculateDamage(
-            proj.damage,
+            rolled.damage,
             enemy.config.id,
             proj.weaponId,
           );
@@ -134,8 +145,8 @@ export class CombatSystem {
           this.vfxSystem.spawnHitEffect(
             proj.sprite.x,
             proj.sprite.y,
-            proj.color,
-            proj.weaponId === 'energy_weapon' ? 1.4 : 0.9,
+            rolled.isCritical ? 0xfbbf24 : proj.color,
+            rolled.isCritical ? 1.55 : proj.weaponId === 'energy_weapon' ? 1.4 : 0.9,
           );
           this.projectileSystem.recycle(proj);
           this.enemyAISystem.handleEnemyHit(enemy, finalDamage, kb.vx, kb.vy, this.scene.time.now);
@@ -166,6 +177,14 @@ export class CombatSystem {
 
   public applySettings(settings: GameSettings): void {
     this.audioSystem.setVolumes(settings.masterVolume, settings.sfxVolume);
+  }
+
+  public applySkillLevels(skills: SkillLevelsMap): void {
+    const attrs = this.playerStats.setSkillLevels(skills);
+    this.playerHealth.setMaxHp(attrs.maxHealth, true);
+    this.player.setMoveSpeed(this.playerStats.getEffectiveMoveSpeed(PLAYER_MOVE_SPEED));
+    this.weaponSystem.setReloadDurationMultiplier(attrs.reloadDurationMultiplier);
+    this.emitHudSnapshot(this.scene.time.now, true);
   }
 
   public update(nowMs: number, paused: boolean): void {
@@ -267,7 +286,8 @@ export class CombatSystem {
   }
 
   private damagePlayer(amount: number, nowMs: number): void {
-    const result = this.playerHealth.takeDamage(amount, nowMs);
+    const mitigated = this.playerStats.mitigateIncomingPlayerDamage(amount);
+    const result = this.playerHealth.takeDamage(mitigated, nowMs);
     if (!result.applied) {
       return;
     }

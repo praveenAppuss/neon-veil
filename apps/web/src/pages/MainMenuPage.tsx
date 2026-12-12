@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { ArrowLeft, Award, Cpu, Play, RotateCcw, Sliders } from 'lucide-react';
+import { ArrowLeft, Award, Cpu, Play, RotateCcw, Sliders, Sparkles } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DEFAULT_MISSION_ID, GAME_IDENTITY } from '@neon-veil/shared';
 import { GameViewportLayout } from '../components/layout/GameViewportLayout';
@@ -20,10 +20,10 @@ export function MainMenuPage() {
   const progression = useAppSelector((state) => state.progression);
 
   useEffect(() => {
-    if (progression.syncStatus === 'idle') {
+    if (progression.authUser && progression.syncStatus === 'idle') {
       void dispatch(hydrateProgressionFromApi());
     }
-  }, [dispatch, progression.syncStatus]);
+  }, [dispatch, progression.authUser, progression.syncStatus]);
 
   const hasSavedProgression =
     progression.completedMissionIds.length > 0 || progression.totalXp > 0;
@@ -115,19 +115,32 @@ export function MainMenuPage() {
 
           <MenuOptionButton
             indexLabel="03"
-            label="SETTINGS"
-            description="Adjust audio channels, display mode, and graphics quality."
-            icon={<Sliders className="h-4 w-4" />}
+            label="PROGRESSION"
+            description={
+              progression.upgradePoints > 0
+                ? `Skill Tree & Agent Profile (${progression.upgradePoints} upgrade point${progression.upgradePoints > 1 ? 's' : ''} ready).`
+                : 'Inspect agent stats, XP level, cloud sync, and Skill Tree.'
+            }
+            icon={<Sparkles className="h-4 w-4" />}
             accent="violet"
-            onClick={() => navigate('/settings')}
+            onClick={() => navigate('/progression')}
           />
 
           <MenuOptionButton
             indexLabel="04"
+            label="SETTINGS"
+            description="Adjust audio channels, display mode, and graphics quality."
+            icon={<Sliders className="h-4 w-4" />}
+            accent="cyan"
+            onClick={() => navigate('/settings')}
+          />
+
+          <MenuOptionButton
+            indexLabel="05"
             label="CREDITS"
             description="View project attribution, developer credit, and stack."
             icon={<Award className="h-4 w-4" />}
-            accent="cyan"
+            accent="violet"
             onClick={() => navigate('/credits')}
           />
         </nav>

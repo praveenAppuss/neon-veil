@@ -1,3 +1,5 @@
+export const PLAYER_MOVE_SPEED = 240;
+
 export interface MovementVector {
   x: number;
   y: number;

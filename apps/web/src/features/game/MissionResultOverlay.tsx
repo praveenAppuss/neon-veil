@@ -1,4 +1,4 @@
-import { ArrowRight, CheckCircle2, Home, RotateCcw, Skull, Trophy } from 'lucide-react';
+import { ArrowRight, CheckCircle2, Home, RotateCcw, Skull, Sparkles, Trophy } from 'lucide-react';
 import {
   GAME_IDENTITY,
   type MissionCompletedPayload,
@@ -9,8 +9,10 @@ interface MissionResultOverlayProps {
   completed: MissionCompletedPayload | null;
   failed: MissionFailedPayload | null;
   agentLevel: number;
+  upgradePoints: number;
   onContinueNextMission: (nextMissionId: string) => void;
   onReplayOrRetry: () => void;
+  onOpenSkills: () => void;
   onMainMenu: () => void;
 }
 
@@ -22,8 +24,10 @@ export function MissionResultOverlay({
   completed,
   failed,
   agentLevel,
+  upgradePoints,
   onContinueNextMission,
   onReplayOrRetry,
+  onOpenSkills,
   onMainMenu,
 }: MissionResultOverlayProps) {
   if (!completed && !failed) {
@@ -93,7 +97,7 @@ export function MissionResultOverlay({
             <div className="flex justify-between text-[11px] text-cyan-300">
               <span>Agent Progression</span>
               <span>
-                LVL {agentLevel} // {completed.totalPlayerXp} Total XP
+                LVL {agentLevel} // {completed.totalPlayerXp} Total XP ({upgradePoints} PT)
               </span>
             </div>
           </div>
@@ -121,8 +125,17 @@ export function MissionResultOverlay({
 
             <button
               type="button"
+              onClick={onOpenSkills}
+              className="inline-flex items-center justify-center gap-2 rounded border border-purple-400/50 bg-purple-500/15 px-4 py-3 font-mono text-xs uppercase tracking-wider text-purple-200 transition-all hover:border-purple-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+            >
+              <Sparkles className="h-3.5 w-3.5" />
+              <span>Skill Tree</span>
+            </button>
+
+            <button
+              type="button"
               onClick={onReplayOrRetry}
-              className="inline-flex items-center justify-center gap-2 rounded border border-purple-400/40 bg-veil-surface/80 px-4 py-3 font-mono text-xs uppercase tracking-wider text-purple-200 transition-all hover:border-purple-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-400"
+              className="inline-flex items-center justify-center gap-2 rounded border border-white/20 bg-veil-surface/80 px-4 py-3 font-mono text-xs uppercase tracking-wider text-slate-200 transition-all hover:border-cyan-400/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Replay</span>

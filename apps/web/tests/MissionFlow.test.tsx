@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { BRIDGE_EVENT_NAMES } from '@neon-veil/shared';
+import { BRIDGE_EVENT_NAMES, computeLevelProgress } from '@neon-veil/shared';
 import { GameBridge } from '../../../packages/game/src/bridge/GameBridge';
 import { createAppStore } from '../src/app/store';
 import progressionReducer, {
@@ -27,6 +27,9 @@ vi.mock('../src/services/progressionService', () => ({
   syncMissionCompletionToBackend: vi.fn(async () => {
     throw new Error('offline');
   }),
+  purchaseUpgradeOnBackend: vi.fn(async () => {
+    throw new Error('offline');
+  }),
 }));
 
 vi.mock('@neon-veil/game', () => ({
@@ -48,37 +51,45 @@ describe('progressionSlice', () => {
     window.localStorage.clear();
   });
 
-  it('persists non-sensitive mission XP, level, and completed mission IDs locally', () => {
-    const state = progressionReducer(
-      undefined,
-      recordMissionCompletionLocal({
-        missionId: 'mission-01-signal-breach',
-        missionTitle: 'MISSION 01: SIGNAL BREACH',
-        nextMissionId: 'mission-02-veil-lockdown',
-        objectivesCompleted: 5,
-        totalObjectives: 5,
-        rewards: {
-          baseMissionXp: 250,
-          eliminationXp: 150,
-          waveBonusXp: 250,
-          totalXpEarned: 650,
-          enemiesEliminated: 6,
-        },
-        totalPlayerXp: 650,
-      }),
-    );
+  it('persists non-sensitive mission XP, level, upgrade points, and deduplicates reward claims', () => {
+    const completedPayload = {
+      missionId: 'mission-01-signal-breach',
+      missionTitle: 'MISSION 01: SIGNAL BREACH',
+      nextMissionId: 'mission-02-veil-lockdown',
+      objectivesCompleted: 5,
+      totalObjectives: 5,
+      rewards: {
+        baseMissionXp: 250,
+        eliminationXp: 150,
+        waveBonusXp: 250,
+        totalXpEarned: 650,
+        enemiesEliminated: 6,
+      },
+      totalPlayerXp: 650,
+      levelProgress: computeLevelProgress(650),
+      rewardClaimId: 'claim-unique-1',
+    };
 
+    let state = progressionReducer(undefined, recordMissionCompletionLocal(completedPayload));
     expect(state.totalXp).toBe(650);
     expect(state.level).toBe(3);
+    expect(state.upgradePoints).toBe(2);
     expect(state.completedMissionIds).toEqual(['mission-01-signal-breach']);
     expect(state.currentMissionId).toBe('mission-02-veil-lockdown');
 
+    // Duplicate claim ID must not grant duplicate XP or upgrade points
+    state = progressionReducer(state, recordMissionCompletionLocal(completedPayload));
+    expect(state.totalXp).toBe(650);
+    expect(state.upgradePoints).toBe(2);
+
     const restored = loadPersistedProgression();
     expect(restored.totalXp).toBe(650);
+    expect(restored.upgradePoints).toBe(2);
     expect(restored.currentMissionId).toBe('mission-02-veil-lockdown');
 
     const reset = progressionReducer(state, resetProgression());
     expect(reset.totalXp).toBe(0);
+    expect(reset.upgradePoints).toBe(0);
     expect(JSON.parse(window.localStorage.getItem(PROGRESSION_STORAGE_KEY)!).totalXp).toBe(0);
   });
 });
@@ -89,7 +100,7 @@ describe('Mission HUD, completion screen, and Continue progression', () => {
     mocks.capturedBridge = null;
   });
 
-  it('displays mission objectives, wave status, completion rewards, and unlocks CONTINUE on Main Menu', async () => {
+  it('displays mission objectives, wave status, level-up banner, completion rewards, and unlocks CONTINUE', async () => {
     const store = createAppStore();
 
     render(
@@ -104,6 +115,12 @@ describe('Mission HUD, completion screen, and Continue progression', () => {
     );
 
     act(() => {
+      mocks.capturedBridge?.emit(BRIDGE_EVENT_NAMES.GAME_LEVEL_UP, {
+        previousLevel: 1,
+        newLevel: 2,
+        upgradePointsGained: 1,
+        totalPlayerXp: 210,
+      });
       mocks.capturedBridge?.emit(BRIDGE_EVENT_NAMES.GAME_MISSION_UPDATED, {
         missionId: 'mission-01-signal-breach',
         missionTitle: 'MISSION 01: SIGNAL BREACH',
@@ -138,6 +155,7 @@ describe('Mission HUD, completion screen, and Continue progression', () => {
         },
         xpEarned: 125,
         totalPlayerXp: 125,
+        levelProgress: computeLevelProgress(125),
         latestNotification: {
           id: 'notif-1',
           title: 'OBJECTIVE COMPLETE',
@@ -150,6 +168,7 @@ describe('Mission HUD, completion screen, and Continue progression', () => {
     expect(screen.getByTestId('hud-mission-title')).toHaveTextContent('MISSION 01: SIGNAL BREACH');
     expect(screen.getByTestId('hud-wave-status')).toHaveTextContent('Wave 2/3');
     expect(screen.getByTestId('hud-player-xp')).toHaveTextContent('LVL 1 // 125 XP');
+    expect(screen.getByTestId('hud-level-up-banner')).toHaveTextContent('Level Up // Rank 2');
     expect(screen.getByTestId('hud-mission-notification')).toHaveTextContent('OBJECTIVE COMPLETE');
 
     const startMissionSpy = vi.fn();
@@ -170,6 +189,8 @@ describe('Mission HUD, completion screen, and Continue progression', () => {
           enemiesEliminated: 6,
         },
         totalPlayerXp: 650,
+        levelProgress: computeLevelProgress(650),
+        rewardClaimId: 'claim-test-1',
       });
     });
 
@@ -180,7 +201,6 @@ describe('Mission HUD, completion screen, and Continue progression', () => {
     fireEvent.click(screen.getByRole('button', { name: /^continue$/i }));
     expect(startMissionSpy).toHaveBeenCalledWith({ missionId: 'mission-02-veil-lockdown' });
 
-    // Trigger completion again and return to Main Menu -> CONTINUE is now enabled!
     act(() => {
       mocks.capturedBridge?.emit(BRIDGE_EVENT_NAMES.GAME_MISSION_COMPLETED, {
         missionId: 'mission-02-veil-lockdown',
@@ -196,6 +216,8 @@ describe('Mission HUD, completion screen, and Continue progression', () => {
           enemiesEliminated: 8,
         },
         totalPlayerXp: 1615,
+        levelProgress: computeLevelProgress(1615),
+        rewardClaimId: 'claim-test-2',
       });
     });
 

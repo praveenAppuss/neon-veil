@@ -24,9 +24,16 @@ export const GAME_DISPLAY_CONFIG = {
   maxFps: 60,
 } as const;
 
+export const API_PATHS_AUTH = {
+  register: '/auth/register',
+  login: '/auth/login',
+  me: '/auth/me',
+} as const;
+
 export const API_PATHS_PROGRESSION = {
   get: '/progression',
   completeMission: '/progression/mission-complete',
+  purchaseUpgrade: '/progression/upgrades',
 } as const;
 
 export const BRIDGE_EVENT_NAMES = {
@@ -41,9 +48,11 @@ export const BRIDGE_EVENT_NAMES = {
   GAME_MISSION_UPDATED: 'game:mission_updated',
   GAME_MISSION_COMPLETED: 'game:mission_completed',
   GAME_MISSION_FAILED: 'game:mission_failed',
+  GAME_LEVEL_UP: 'game:level_up',
   UI_RESIZE_REQUEST: 'ui:resize_request',
   UI_NAVIGATE_SCENE: 'ui:navigate_scene',
   UI_APPLY_SETTINGS: 'ui:apply_settings',
+  UI_APPLY_SKILLS: 'ui:apply_skills',
   UI_SET_PAUSED: 'ui:set_paused',
   UI_RESTART_DISTRICT: 'ui:restart_district',
   UI_START_MISSION: 'ui:start_mission',

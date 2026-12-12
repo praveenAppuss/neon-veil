@@ -1,10 +1,19 @@
+from __future__ import annotations
+
+from typing import Any
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_db
-from app.schemas.progression import MissionCompletionRequest, ProgressionResponse
+from app.api.deps import get_bearer_token_claims, get_db
+from app.schemas.progression import (
+    MissionCompletionRequest,
+    ProgressionResponse,
+    PurchaseUpgradeRequest,
+)
 from app.services.progression_service import (
     get_player_progression,
+    purchase_skill_upgrade,
     record_mission_completion,
 )
 
@@ -12,8 +21,11 @@ router = APIRouter(prefix="/progression", tags=["progression"])
 
 
 @router.get("", response_model=ProgressionResponse, summary="Fetch saved player progression")
-def read_progression(db: Session = Depends(get_db)) -> ProgressionResponse:
-    return get_player_progression(db)
+def read_progression(
+    claims: dict[str, Any] = Depends(get_bearer_token_claims),
+    db: Session = Depends(get_db),
+) -> ProgressionResponse:
+    return get_player_progression(db, profile_key=str(claims["sub"]))
 
 
 @router.post(
@@ -23,6 +35,20 @@ def read_progression(db: Session = Depends(get_db)) -> ProgressionResponse:
 )
 def complete_mission(
     payload: MissionCompletionRequest,
+    claims: dict[str, Any] = Depends(get_bearer_token_claims),
     db: Session = Depends(get_db),
 ) -> ProgressionResponse:
-    return record_mission_completion(db, payload)
+    return record_mission_completion(db, payload, profile_key=str(claims["sub"]))
+
+
+@router.post(
+    "/upgrades",
+    response_model=ProgressionResponse,
+    summary="Validate and purchase a skill upgrade",
+)
+def buy_skill_upgrade(
+    payload: PurchaseUpgradeRequest,
+    claims: dict[str, Any] = Depends(get_bearer_token_claims),
+    db: Session = Depends(get_db),
+) -> ProgressionResponse:
+    return purchase_skill_upgrade(db, payload, profile_key=str(claims["sub"]))

@@ -14,9 +14,19 @@ export class WeaponSystem {
   private ammoByWeapon: Record<WeaponId, WeaponAmmoState>;
   private lastFireTimeMs = -Infinity;
   private reloadStartTimeMs: number | null = null;
+  private reloadDurationMultiplier = 1;
 
-  constructor() {
+  constructor(reloadDurationMultiplier = 1) {
     this.ammoByWeapon = this.createInitialAmmoMap();
+    this.setReloadDurationMultiplier(reloadDurationMultiplier);
+  }
+
+  public setReloadDurationMultiplier(multiplier: number): void {
+    this.reloadDurationMultiplier = Math.max(0.4, Math.min(1, multiplier));
+  }
+
+  public getEffectiveReloadDurationMs(cfg: WeaponConfig = this.getActiveConfig()): number {
+    return Math.max(250, Math.round(cfg.reloadDurationMs * this.reloadDurationMultiplier));
   }
 
   public getActiveConfig(): WeaponConfig {
@@ -55,7 +65,7 @@ export class WeaponSystem {
       return false;
     }
     const cfg = this.getActiveConfig();
-    if (nowMs - this.reloadStartTimeMs < cfg.reloadDurationMs) {
+    if (nowMs - this.reloadStartTimeMs < this.getEffectiveReloadDurationMs(cfg)) {
       return false;
     }
 
@@ -95,8 +105,9 @@ export class WeaponSystem {
     const cfg = this.getActiveConfig();
     const state = this.ammoByWeapon[this.activeWeaponId];
     const isReloading = this.reloadStartTimeMs !== null;
+    const effectiveReloadMs = this.getEffectiveReloadDurationMs(cfg);
     const reloadProgress = isReloading
-      ? Math.max(0, Math.min(1, (nowMs - this.reloadStartTimeMs!) / cfg.reloadDurationMs))
+      ? Math.max(0, Math.min(1, (nowMs - this.reloadStartTimeMs!) / effectiveReloadMs))
       : 0;
 
     return {

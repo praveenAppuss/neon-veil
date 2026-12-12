@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 7 — Player Progression, XP Levels & Skill Upgrade System
+- Implemented canonical progressive XP leveling curve (`calculateXpRequiredForLevel`, `computeLevelProgress`) and 6 skill upgrade definitions (`health_boost`, `combat_damage`, `tactical_speed`, `advanced_reload`, `critical_strike`, `defensive_armor`) in `@neon-veil/shared`.
+- Implemented centralized `PlayerStatsSystem` in `@neon-veil/game` wiring all 6 skill upgrades directly into live gameplay (Max Integrity, Movement Speed, Weapon Damage, Reload Duration, Critical Hit Chance/Burst VFX, and Armor Mitigation) plus level-up detection (`GAME_LEVEL_UP`).
+- Extended `apps/api` with `User` model, Alembic migration `20261212_0002`, `/api/v1/auth/*` endpoints using existing Argon2id + PyJWT `security.py`, JWT-protected `/api/v1/progression*` endpoints, server-side upgrade point & max-rank validation (`POST /api/v1/progression/upgrades`), and duplicate reward claim idempotency (`reward_claim_id`).
+- Built interactive cyberpunk `SkillTree`, `ProgressionPage` (`/progression` profile, XP bar, live attributes, cloud sync), Main Menu entry, and animated HUD level-up notifications.
+- Added comprehensive Vitest and Pytest verification suites (`playerStats.test.ts`, `ProgressionDashboard.test.tsx`, expanded `test_progression.py`).
+
 ### Stage 6 — Mission System, Objectives & Level Progression
 - Implemented modular `MissionManager` and `MISSION_CATALOG` (`mission-01-signal-breach`, `mission-02-veil-lockdown`) supporting all 5 objective types (`eliminate`, `survive_waves`, `reach_location`, `collect_items`, `activate_points`), notifications, XP reward calculations, failure states, and restart support.
 - Added procedural `MissionInteractables` (Encrypted Signal Core pickups, Veil Relay Terminal nodes, and Checkpoint Waypoint beacons) and `WaveManager` configurable multi-wave enemy progression with intermissions.

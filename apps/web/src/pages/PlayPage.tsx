@@ -36,6 +36,7 @@ export function PlayPage() {
     mission,
     missionCompleted,
     missionFailed,
+    levelUpEvent,
   } = useAppSelector((state) => state.gameShell);
   const progression = useAppSelector((state) => state.progression);
 
@@ -110,6 +111,7 @@ export function PlayPage() {
         initialScene={SCENE_KEYS.FORGOTTEN_DISTRICT}
         initialMissionId={progression.currentMissionId}
         initialTotalXp={progression.totalXp}
+        initialSkills={progression.skillLevels}
         fullBleed
         onBridgeReady={handleBridgeReady}
         onMissionCompleted={handleMissionCompleted}
@@ -122,6 +124,8 @@ export function PlayPage() {
         mission={mission}
         playerLevel={progression.level}
         savedTotalXp={progression.totalXp}
+        upgradePoints={progression.upgradePoints}
+        levelUpEvent={levelUpEvent}
         isPaused={isPaused}
         isEnded={isEnded}
         onPauseClick={handlePause}
@@ -140,8 +144,10 @@ export function PlayPage() {
           completed={missionCompleted}
           failed={effectiveFailure}
           agentLevel={progression.level}
+          upgradePoints={progression.upgradePoints}
           onContinueNextMission={handleContinueNextMission}
           onReplayOrRetry={handleReplayOrRetry}
+          onOpenSkills={() => navigate('/progression')}
           onMainMenu={handleMainMenu}
         />
       ) : null}

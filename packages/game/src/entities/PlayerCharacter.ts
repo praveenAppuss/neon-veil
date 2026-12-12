@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
-import type { MovementVector } from '../systems/InputController';
+import { PLAYER_MOVE_SPEED, type MovementVector } from '../systems/movementMath';
 
-export const PLAYER_MOVE_SPEED = 240;
+export { PLAYER_MOVE_SPEED };
 
 /**
  * Modular top-down futuristic player character with procedural cyber-runner
@@ -21,6 +21,7 @@ export class PlayerCharacter {
   private animTimeMs = 0;
   private facingAngleRad = 0;
   private damageFlashUntilMs = 0;
+  private moveSpeed = PLAYER_MOVE_SPEED;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
     this.shadow = scene.add.ellipse(0, 12, 28, 12, 0x020409, 0.72);
@@ -90,6 +91,14 @@ export class PlayerCharacter {
     this.weaponBarrel.setStrokeStyle(1, accentColor, 0.95);
   }
 
+  public setMoveSpeed(speed: number): void {
+    this.moveSpeed = Math.max(80, speed);
+  }
+
+  public getMoveSpeed(): number {
+    return this.moveSpeed;
+  }
+
   public triggerDamageFeedback(nowMs: number, durationMs = 220): void {
     this.damageFlashUntilMs = nowMs + durationMs;
     this.cloak.setFillStyle(0xf43f5e, 0.85);
@@ -115,7 +124,7 @@ export class PlayerCharacter {
       isInvulnerable ? (Math.floor(nowMs / 80) % 2 === 0 ? 0.55 : 0.95) : 1,
     );
 
-    this.body.setVelocity(input.x * PLAYER_MOVE_SPEED, input.y * PLAYER_MOVE_SPEED);
+    this.body.setVelocity(input.x * this.moveSpeed, input.y * this.moveSpeed);
     this.animTimeMs += deltaMs;
 
     if (input.isMoving) {
