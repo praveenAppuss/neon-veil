@@ -198,3 +198,121 @@ def test_progression_returns_503_when_database_is_unconfigured(client: TestClien
     )
     assert reg.status_code == 503
     assert reg.json()["error"]["code"] == "DATABASE_UNAVAILABLE"
+
+
+def test_weapon_inventory_equip_unlock_and_upgrade_validation(
+    progression_client: TestClient,
+) -> None:
+    reg = progression_client.post(
+        "/api/v1/auth/register",
+        json={
+            "username": "nyx_mercer",
+            "email": "nyx@neonveil.local",
+            "password": "StrongCyberPassword9!",
+        },
+    )
+    assert reg.status_code == 201
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    # 1. Starter inventory & credits
+    initial = progression_client.get("/api/v1/progression", headers=headers)
+    assert initial.status_code == 200
+    init_data = initial.json()
+    assert init_data["weapon_credits"] == 100
+    assert init_data["owned_weapon_ids"] == ["pistol", "assault_rifle", "energy_weapon"]
+    assert init_data["equipped_loadout"] == ["pistol", "assault_rifle", "energy_weapon"]
+    assert len(init_data["weapon_unlock_history"]) == 3
+
+    # 2. Cannot equip or upgrade locked weapon
+    locked_equip = progression_client.post(
+        "/api/v1/progression/weapons/equip",
+        json={"weapon_id": "shotgun_breacher", "slot_index": 1},
+        headers=headers,
+    )
+    assert locked_equip.status_code == 400
+    assert locked_equip.json()["error"]["code"] == "WEAPON_NOT_OWNED"
+
+    # 3. Rank 4+ prerequisite check at level 1
+    # Purchase 3 ranks of damage on pistol (costs: 35 + 60 + 85 = 180; start 100 -> complete mission first)
+    mission_done = progression_client.post(
+        "/api/v1/progression/mission-complete",
+        json={
+            "mission_id": "mission-01-blackout-relay",
+            "reward_claim_id": "nyx-claim-01",
+            "xp_earned": 550,  # level 3 + >= 520 XP -> unlocks smg_vector, shotgun_breacher, sniper_rail
+            "enemies_eliminated": 12,  # +90 + 180 = +270 credits (total 370)
+            "next_mission_id": "mission-02-signal-purge",
+        },
+        headers=headers,
+    )
+    assert mission_done.status_code == 200
+    m_data = mission_done.json()
+    assert m_data["weapon_credits"] == 370
+    assert "smg_vector" in m_data["owned_weapon_ids"]
+    assert "shotgun_breacher" in m_data["owned_weapon_ids"]
+    assert "sniper_rail" in m_data["owned_weapon_ids"]
+
+    # 4. Equip unlocked sniper_rail into slot 3 and unequip slot 1
+    equipped = progression_client.post(
+        "/api/v1/progression/weapons/equip",
+        json={"weapon_id": "sniper_rail", "slot_index": 2},
+        headers=headers,
+    )
+    assert equipped.status_code == 200
+    assert equipped.json()["equipped_loadout"][2] == "sniper_rail"
+
+    unequipped = progression_client.post(
+        "/api/v1/progression/weapons/equip",
+        json={"weapon_id": None, "slot_index": 0},
+        headers=headers,
+    )
+    assert unequipped.status_code == 200
+    assert unequipped.json()["equipped_loadout"] == [None, "assault_rifle", "sniper_rail"]
+
+    # Cannot unequip the last remaining weapon
+    progression_client.post(
+        "/api/v1/progression/weapons/equip",
+        json={"weapon_id": None, "slot_index": 1},
+        headers=headers,
+    )
+    last_guard = progression_client.post(
+        "/api/v1/progression/weapons/equip",
+        json={"weapon_id": None, "slot_index": 2},
+        headers=headers,
+    )
+    assert last_guard.status_code == 400
+    assert last_guard.json()["error"]["code"] == "LAST_EQUIPPED_WEAPON"
+
+    # 5. Purchase weapon upgrade and verify duplicate transaction_id protection
+    up_ok = progression_client.post(
+        "/api/v1/progression/weapons/upgrades",
+        json={"weapon_id": "sniper_rail", "stat_id": "damage", "transaction_id": "tx-up-001"},
+        headers=headers,
+    )
+    assert up_ok.status_code == 200
+    assert up_ok.json()["weapon_upgrades"]["sniper_rail"]["damage"] == 1
+    assert up_ok.json()["weapon_credits"] == 335
+
+    up_dup = progression_client.post(
+        "/api/v1/progression/weapons/upgrades",
+        json={"weapon_id": "sniper_rail", "stat_id": "damage", "transaction_id": "tx-up-001"},
+        headers=headers,
+    )
+    assert up_dup.status_code == 200
+    assert up_dup.json()["weapon_upgrades"]["sniper_rail"]["damage"] == 1
+    assert up_dup.json()["weapon_credits"] == 335
+
+    # 6. Persist check after fresh login
+    login = progression_client.post(
+        "/api/v1/auth/login",
+        json={"username": "nyx_mercer", "password": "StrongCyberPassword9!"},
+    )
+    assert login.status_code == 200
+    restored = progression_client.get(
+        "/api/v1/progression",
+        headers={"Authorization": f"Bearer {login.json()['access_token']}"},
+    )
+    assert restored.status_code == 200
+    assert restored.json()["equipped_loadout"] == [None, None, "sniper_rail"]
+    assert restored.json()["weapon_upgrades"]["sniper_rail"]["damage"] == 1
+    assert restored.json()["weapon_credits"] == 335

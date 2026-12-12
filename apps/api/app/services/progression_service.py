@@ -9,10 +9,20 @@ from app.core.exceptions import AppError
 from app.models.progression import PlayerProgression
 from app.repositories.progression_repository import DEFAULT_SKILL_LEVELS, ProgressionRepository
 from app.schemas.progression import (
+    EquipWeaponRequest,
     MissionCompletionRequest,
     PlayerAttributesResponse,
     ProgressionResponse,
     PurchaseUpgradeRequest,
+    PurchaseWeaponUpgradeRequest,
+    WeaponUnlockRecordResponse,
+)
+from app.services.weapon_inventory import (
+    ensure_inventory_initialized,
+    equip_weapon_slot,
+    evaluate_weapon_unlocks,
+    normalize_weapon_upgrades,
+    purchase_weapon_upgrade_for_record,
 )
 
 MAX_SKILL_LEVEL = 5
@@ -80,8 +90,18 @@ def compute_player_attributes(skill_levels: dict[str, int]) -> PlayerAttributesR
 
 
 def _to_response(record: PlayerProgression) -> ProgressionResponse:
+    ensure_inventory_initialized(record)
     lvl = compute_level_progress(record.total_xp)
     skills = normalize_skill_levels(record.skill_levels)
+    unlock_history = [
+        WeaponUnlockRecordResponse(
+            weapon_id=str(item["weapon_id"]),
+            unlocked_at=str(item["unlocked_at"]),
+            source=str(item["source"]),
+        )
+        for item in (record.weapon_unlock_history or [])
+        if isinstance(item, dict) and "weapon_id" in item
+    ]
     return ProgressionResponse(
         total_xp=record.total_xp,
         level=lvl.level,
@@ -94,6 +114,11 @@ def _to_response(record: PlayerProgression) -> ProgressionResponse:
         current_mission_id=record.current_mission_id,
         missions_completed_count=record.missions_completed_count,
         total_eliminations=record.total_eliminations,
+        weapon_credits=int(record.weapon_credits or 0),
+        owned_weapon_ids=list(record.owned_weapon_ids or []),
+        equipped_loadout=list(record.equipped_loadout or []),
+        weapon_upgrades=normalize_weapon_upgrades(record.weapon_upgrades),
+        weapon_unlock_history=unlock_history,
     )
 
 
@@ -131,6 +156,8 @@ def record_mission_completion(
 
     record.missions_completed_count += 1
     record.total_eliminations += payload.enemies_eliminated
+    credits_earned = 90 + payload.enemies_eliminated * 15
+    record.weapon_credits = int(record.weapon_credits or 0) + credits_earned
 
     completed = list(record.completed_mission_ids or [])
     if payload.mission_id not in completed:
@@ -141,6 +168,8 @@ def record_mission_completion(
         record.current_mission_id = payload.next_mission_id
     else:
         record.current_mission_id = payload.mission_id
+
+    evaluate_weapon_unlocks(record, source=f"Mission: {payload.mission_id}")
 
     saved = repo.save(record)
     return _to_response(saved)
@@ -183,4 +212,33 @@ def purchase_skill_upgrade(
     record.skill_levels = skills
 
     saved = repo.save(record)
+    return _to_response(saved)
+
+
+def equip_weapon(
+    session: Session,
+    payload: EquipWeaponRequest,
+    profile_key: str,
+) -> ProgressionResponse:
+    repo = ProgressionRepository(session)
+    record = repo.get_or_create(profile_key)
+    equip_weapon_slot(record, payload.weapon_id, payload.slot_index)
+    saved = repo.save(record)
+    return _to_response(saved)
+
+
+def purchase_weapon_upgrade(
+    session: Session,
+    payload: PurchaseWeaponUpgradeRequest,
+    profile_key: str,
+) -> ProgressionResponse:
+    repo = ProgressionRepository(session)
+    record = repo.get_or_create(profile_key)
+    applied = purchase_weapon_upgrade_for_record(
+        record,
+        weapon_id=payload.weapon_id,
+        stat_id=payload.stat_id,
+        transaction_id=payload.transaction_id,
+    )
+    saved = repo.save(record) if applied else record
     return _to_response(saved)

@@ -7,13 +7,17 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_bearer_token_claims, get_db
 from app.schemas.progression import (
+    EquipWeaponRequest,
     MissionCompletionRequest,
     ProgressionResponse,
     PurchaseUpgradeRequest,
+    PurchaseWeaponUpgradeRequest,
 )
 from app.services.progression_service import (
+    equip_weapon,
     get_player_progression,
     purchase_skill_upgrade,
+    purchase_weapon_upgrade,
     record_mission_completion,
 )
 
@@ -52,3 +56,29 @@ def buy_skill_upgrade(
     db: Session = Depends(get_db),
 ) -> ProgressionResponse:
     return purchase_skill_upgrade(db, payload, profile_key=str(claims["sub"]))
+
+
+@router.post(
+    "/weapons/equip",
+    response_model=ProgressionResponse,
+    summary="Equip or unequip an owned weapon into a loadout slot",
+)
+def update_weapon_slot(
+    payload: EquipWeaponRequest,
+    claims: dict[str, Any] = Depends(get_bearer_token_claims),
+    db: Session = Depends(get_db),
+) -> ProgressionResponse:
+    return equip_weapon(db, payload, profile_key=str(claims["sub"]))
+
+
+@router.post(
+    "/weapons/upgrades",
+    response_model=ProgressionResponse,
+    summary="Validate and purchase a weapon stat upgrade",
+)
+def buy_weapon_upgrade(
+    payload: PurchaseWeaponUpgradeRequest,
+    claims: dict[str, Any] = Depends(get_bearer_token_claims),
+    db: Session = Depends(get_db),
+) -> ProgressionResponse:
+    return purchase_weapon_upgrade(db, payload, profile_key=str(claims["sub"]))

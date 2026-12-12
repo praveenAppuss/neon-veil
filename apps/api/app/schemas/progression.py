@@ -15,6 +15,23 @@ class PurchaseUpgradeRequest(BaseModel):
     skill_id: str = Field(min_length=1, max_length=64)
 
 
+class EquipWeaponRequest(BaseModel):
+    weapon_id: str | None = Field(default=None, max_length=64)
+    slot_index: int = Field(ge=0, le=2)
+
+
+class PurchaseWeaponUpgradeRequest(BaseModel):
+    weapon_id: str = Field(min_length=1, max_length=64)
+    stat_id: str = Field(min_length=1, max_length=48)
+    transaction_id: str = Field(min_length=1, max_length=128)
+
+
+class WeaponUnlockRecordResponse(BaseModel):
+    weapon_id: str
+    unlocked_at: str
+    source: str
+
+
 class PlayerAttributesResponse(BaseModel):
     max_health: int
     move_speed_multiplier: float
@@ -37,3 +54,8 @@ class ProgressionResponse(BaseModel):
     current_mission_id: str
     missions_completed_count: int
     total_eliminations: int
+    weapon_credits: int
+    owned_weapon_ids: list[str]
+    equipped_loadout: list[str | None]
+    weapon_upgrades: dict[str, dict[str, int]]
+    weapon_unlock_history: list[WeaponUnlockRecordResponse]
