@@ -32,6 +32,18 @@ class WeaponUnlockRecordResponse(BaseModel):
     source: str
 
 
+class SelectWorldRequest(BaseModel):
+    environment_id: str = Field(min_length=1, max_length=48)
+    mission_id: str = Field(min_length=1, max_length=96)
+
+
+class MissionResultResponse(BaseModel):
+    completions: int
+    best_xp: int
+    best_eliminations: int
+    last_completed_at: str
+
+
 class PlayerAttributesResponse(BaseModel):
     max_health: int
     move_speed_multiplier: float
@@ -59,3 +71,7 @@ class ProgressionResponse(BaseModel):
     equipped_loadout: list[str | None]
     weapon_upgrades: dict[str, dict[str, int]]
     weapon_unlock_history: list[WeaponUnlockRecordResponse]
+    current_environment_id: str
+    unlocked_environment_ids: list[str]
+    unlocked_mission_ids: list[str]
+    mission_results: dict[str, MissionResultResponse]
