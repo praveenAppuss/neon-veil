@@ -419,3 +419,95 @@ def test_world_environment_unlocks_validation_and_mission_replay(
     assert res_m1["completions"] == 2
     assert res_m1["best_xp"] == 480
     assert res_m1["best_eliminations"] == 9
+
+
+def test_boss_mission_unlocks_and_defeat_persistence(progression_client: TestClient) -> None:
+    reg = progression_client.post(
+        "/api/v1/auth/register",
+        json={
+            "username": "warden_slayer",
+            "email": "slayer@neonveil.local",
+            "password": "StrongCyberPassword9!",
+        },
+    )
+    assert reg.status_code == 201
+    headers = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+
+    # 1. Initially THE WARDEN boss raid is locked until Mission 01 or Level 2
+    locked_boss = progression_client.post(
+        "/api/v1/progression/world/select",
+        json={"environment_id": "neon_city", "mission_id": "mission-11-warden-citadel"},
+        headers=headers,
+    )
+    assert locked_boss.status_code == 400
+    assert locked_boss.json()["error"]["code"] == "MISSION_LOCKED"
+
+    # 2. Complete Mission 01 to unlock mission-11-warden-citadel
+    unlock_step = progression_client.post(
+        "/api/v1/progression/mission-complete",
+        json={
+            "mission_id": "mission-01-signal-breach",
+            "reward_claim_id": "boss-test-unlock-01",
+            "xp_earned": 250,
+            "enemies_eliminated": 5,
+            "next_mission_id": "mission-11-warden-citadel",
+        },
+        headers=headers,
+    )
+    assert unlock_step.status_code == 200
+    unlock_data = unlock_step.json()
+    assert "mission-11-warden-citadel" in unlock_data["unlocked_mission_ids"]
+    credits_before_boss = unlock_data["weapon_credits"]
+
+    # 3. Reject mismatched boss claim (e.g., claiming phantom_zero from Warden raid)
+    mismatch = progression_client.post(
+        "/api/v1/progression/mission-complete",
+        json={
+            "mission_id": "mission-11-warden-citadel",
+            "reward_claim_id": "boss-test-bad-boss",
+            "xp_earned": 450,
+            "enemies_eliminated": 1,
+            "boss_defeated_id": "phantom_zero",
+            "next_mission_id": None,
+        },
+        headers=headers,
+    )
+    assert mismatch.status_code == 400
+    assert mismatch.json()["error"]["code"] == "BOSS_MISSION_MISMATCH"
+
+    # 4. Defeat THE WARDEN: awards first-clear +180 credits bonus and records boss defeat
+    warden_win = progression_client.post(
+        "/api/v1/progression/mission-complete",
+        json={
+            "mission_id": "mission-11-warden-citadel",
+            "reward_claim_id": "boss-test-warden-win-01",
+            "xp_earned": 450,
+            "enemies_eliminated": 2,
+            "boss_defeated_id": "the_warden",
+            "next_mission_id": None,
+        },
+        headers=headers,
+    )
+    assert warden_win.status_code == 200
+    win_data = warden_win.json()
+    assert win_data["defeated_boss_ids"] == ["the_warden"]
+    assert win_data["weapon_credits"] == credits_before_boss + 90 + 30 + 180
+
+    # 5. Replaying THE WARDEN raid does not grant duplicate first-clear boss credits
+    credits_after_first = win_data["weapon_credits"]
+    warden_replay = progression_client.post(
+        "/api/v1/progression/mission-complete",
+        json={
+            "mission_id": "mission-11-warden-citadel",
+            "reward_claim_id": "boss-test-warden-win-02",
+            "xp_earned": 450,
+            "enemies_eliminated": 2,
+            "boss_defeated_id": "the_warden",
+            "next_mission_id": None,
+        },
+        headers=headers,
+    )
+    assert warden_replay.status_code == 200
+    replay_data = warden_replay.json()
+    assert replay_data["defeated_boss_ids"] == ["the_warden"]
+    assert replay_data["weapon_credits"] == credits_after_first + 90 + 30
