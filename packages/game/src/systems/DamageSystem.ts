@@ -22,9 +22,11 @@ export class DamageSystem {
       return 0;
     }
 
-    // Energy weapon pierces armor more effectively against heavy units.
+    // High-energy, railgun, and singularity weapons pierce armor against heavy units.
     const baseArmor = ARMOR_REDUCTION_BY_TARGET[targetKind];
-    const effectiveArmor = weaponId === 'energy_weapon' ? baseArmor * 0.25 : baseArmor;
+    const isArmorPiercing =
+      weaponId === 'energy_weapon' || weaponId === 'sniper_rail' || weaponId === 'special_nova';
+    const effectiveArmor = isArmorPiercing ? baseArmor * 0.25 : baseArmor;
     return Math.max(1, Math.round(rawDamage * (1 - effectiveArmor)));
   }
 

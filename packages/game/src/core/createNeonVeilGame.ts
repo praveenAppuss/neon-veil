@@ -5,6 +5,8 @@ import {
   type GameSettings,
   type SceneKey,
   type SkillLevelsMap,
+  type WeaponId,
+  type WeaponUpgradesMap,
 } from '@neon-veil/shared';
 import { GameBridge } from '../bridge/GameBridge';
 import { createPhaserConfig } from '../config/gameConfig';
@@ -30,6 +32,8 @@ export interface CreateNeonVeilGameOptions {
   initialMissionId?: string;
   initialTotalXp?: number;
   initialSkills?: SkillLevelsMap;
+  initialLoadout?: (WeaponId | null)[];
+  initialWeaponUpgrades?: WeaponUpgradesMap;
 }
 
 /**
@@ -59,6 +63,12 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
   }
   if (options.initialSkills) {
     game.registry.set('initialSkills', options.initialSkills);
+  }
+  if (options.initialLoadout) {
+    game.registry.set('initialLoadout', options.initialLoadout);
+  }
+  if (options.initialWeaponUpgrades) {
+    game.registry.set('initialWeaponUpgrades', options.initialWeaponUpgrades);
   }
 
   const unsubscribeResize = bridge.on(BRIDGE_EVENT_NAMES.UI_RESIZE_REQUEST, ({ width, height }) => {

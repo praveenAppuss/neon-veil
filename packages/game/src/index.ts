@@ -37,7 +37,13 @@ export {
   type MissionWaveConfig,
   type MissionObjectiveConfig,
 } from './config/missions';
-export { WEAPON_CONFIGS, WEAPON_SLOT_MAP, type WeaponConfig } from './config/weapons';
+export {
+  WEAPON_CONFIGS,
+  WEAPON_SLOT_MAP,
+  buildWeaponConfig,
+  accuracyToSpreadRad,
+  type WeaponConfig,
+} from './config/weapons';
 export {
   ENEMY_ARCHETYPES,
   FORGOTTEN_DISTRICT_ENEMY_SPAWNS,

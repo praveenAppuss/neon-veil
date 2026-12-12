@@ -5,6 +5,8 @@ import {
   type CombatHudSnapshot,
   type GameSettings,
   type SkillLevelsMap,
+  type WeaponId,
+  type WeaponUpgradesMap,
 } from '@neon-veil/shared';
 import type { GameBridge } from '../bridge/GameBridge';
 import { EnemyUnit } from '../entities/EnemyUnit';
@@ -55,6 +57,8 @@ export class CombatSystem {
     options?: {
       spawnInitialEnemies?: boolean;
       initialSkills?: SkillLevelsMap;
+      initialLoadout?: (WeaponId | null)[];
+      initialWeaponUpgrades?: WeaponUpgradesMap;
       onEnemyDefeated?: () => void;
       onPlayerDied?: () => void;
     },
@@ -71,7 +75,11 @@ export class CombatSystem {
       maxHp: this.playerStats.getEffectiveMaxHp(),
       invulnerabilityDurationMs: 900,
     });
-    this.weaponSystem = new WeaponSystem(attrs.reloadDurationMultiplier);
+    this.weaponSystem = new WeaponSystem(
+      attrs.reloadDurationMultiplier,
+      options?.initialLoadout,
+      options?.initialWeaponUpgrades,
+    );
     this.player.setMoveSpeed(this.playerStats.getEffectiveMoveSpeed(PLAYER_MOVE_SPEED));
     this.damageSystem = new DamageSystem();
     this.vfxSystem = new CombatVfxSystem(scene);
@@ -128,7 +136,11 @@ export class CombatSystem {
             return;
           }
 
-          const rolled = this.playerStats.rollOutgoingPlayerDamage(proj.damage);
+          const rolled = this.playerStats.rollOutgoingPlayerDamage(
+            proj.damage,
+            Math.random,
+            proj.critMultiplier,
+          );
           const finalDamage = this.damageSystem.calculateDamage(
             rolled.damage,
             enemy.config.id,
@@ -139,7 +151,11 @@ export class CombatSystem {
             proj.originY,
             enemy.container.x,
             enemy.container.y,
-            proj.weaponId === 'energy_weapon' ? 140 : 65,
+            proj.weaponId === 'energy_weapon' ||
+              proj.weaponId === 'special_nova' ||
+              proj.weaponId === 'shotgun_breacher'
+              ? 140
+              : 65,
           );
 
           this.vfxSystem.spawnHitEffect(
@@ -187,6 +203,12 @@ export class CombatSystem {
     this.emitHudSnapshot(this.scene.time.now, true);
   }
 
+  public applyLoadout(loadout: (WeaponId | null)[], upgrades?: WeaponUpgradesMap): void {
+    this.weaponSystem.setLoadout(loadout, upgrades);
+    this.player.setWeaponColor(this.weaponSystem.getActiveConfig().projectileColor);
+    this.emitHudSnapshot(this.scene.time.now, true);
+  }
+
   public update(nowMs: number, paused: boolean): void {
     const isDead = this.playerHealth.isDead();
     const blocked = paused || isDead;
@@ -202,9 +224,9 @@ export class CombatSystem {
     const aimPoint = this.input.getAimWorldPoint();
     const aimAngle = this.player.setAimTarget(aimPoint.x, aimPoint.y);
 
-    // Handle weapon switching (1 / 2 / 3)
-    const switchTarget = this.input.consumeWeaponSwitch();
-    if (switchTarget && this.weaponSystem.switchWeapon(switchTarget)) {
+    // Handle weapon slot switching (1 / 2 / 3)
+    const switchSlot = this.input.consumeSlotSwitch();
+    if (switchSlot && this.weaponSystem.switchSlot(switchSlot)) {
       this.player.setWeaponColor(this.weaponSystem.getActiveConfig().projectileColor);
       this.emitHudSnapshot(nowMs, true);
     }
@@ -229,31 +251,42 @@ export class CombatSystem {
       if (fireResult.fired) {
         const cfg = fireResult.config;
         const muzzle = this.player.getMuzzleWorldPosition();
-        const spreadOffset = (Math.random() - 0.5) * cfg.spreadRad;
-        const shotAngle = aimAngle + spreadOffset;
+        const pellets = Math.max(1, cfg.pelletCount);
 
-        this.projectileSystem.spawn({
-          owner: 'player',
-          x: muzzle.x,
-          y: muzzle.y,
-          angleRad: shotAngle,
-          speed: cfg.projectileSpeed,
-          damage: cfg.damage,
-          radius: cfg.projectileRadius,
-          maxRangePx: cfg.projectileRangePx,
-          color: cfg.projectileColor,
-          trailColor: cfg.trailColor,
-          weaponId: cfg.id,
-        });
+        for (let p = 0; p < pellets; p += 1) {
+          const coneOffset =
+            pellets > 1
+              ? ((p / (pellets - 1)) - 0.5) * cfg.spreadRad * 1.6 +
+                (Math.random() - 0.5) * (cfg.spreadRad * 0.35)
+              : (Math.random() - 0.5) * cfg.spreadRad;
+          const shotAngle = aimAngle + coneOffset;
 
+          this.projectileSystem.spawn({
+            owner: 'player',
+            x: muzzle.x,
+            y: muzzle.y,
+            angleRad: shotAngle,
+            speed: cfg.projectileSpeed,
+            damage: cfg.damage,
+            radius: cfg.projectileRadius,
+            maxRangePx: cfg.projectileRangePx,
+            color: cfg.projectileColor,
+            trailColor: cfg.trailColor,
+            weaponId: cfg.id,
+            critMultiplier: cfg.critMultiplier,
+          });
+        }
+
+        const isHeavyBlast =
+          cfg.id === 'energy_weapon' || cfg.id === 'special_nova' || cfg.id === 'sniper_rail';
         this.vfxSystem.spawnMuzzleFlash(
           muzzle.x,
           muzzle.y,
-          shotAngle,
+          aimAngle,
           cfg.muzzleColor,
-          cfg.id === 'energy_weapon' ? 12 : 8,
+          isHeavyBlast ? 13 : 8,
         );
-        this.vfxSystem.shakeCamera(cfg.id === 'energy_weapon' ? 0.004 : 0.0018, 65);
+        this.vfxSystem.shakeCamera(Math.min(0.008, cfg.recoil * 0.00075), 65);
         this.audioSystem.trigger('weapon_fire', cfg.id);
         this.emitHudSnapshot(nowMs, true);
       } else if (fireResult.triggeredAutoReload) {

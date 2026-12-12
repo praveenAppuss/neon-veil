@@ -50,6 +50,12 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     const missionId = (this.registry.get('initialMissionId') as string | undefined) ?? DEFAULT_MISSION_ID;
     const priorXp = (this.registry.get('initialTotalXp') as number | undefined) ?? 0;
     const initialSkills = this.registry.get('initialSkills') as SkillLevelsMap | undefined;
+    const initialLoadout = this.registry.get('initialLoadout') as
+      | (import('@neon-veil/shared').WeaponId | null)[]
+      | undefined;
+    const initialWeaponUpgrades = this.registry.get('initialWeaponUpgrades') as
+      | import('@neon-veil/shared').WeaponUpgradesMap
+      | undefined;
 
     const { worldWidth, worldHeight, playerSpawn } = FORGOTTEN_DISTRICT_MAP;
     this.physics.world.setBounds(0, 0, worldWidth, worldHeight);
@@ -81,6 +87,8 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       {
         spawnInitialEnemies: false,
         initialSkills,
+        initialLoadout,
+        initialWeaponUpgrades,
         onEnemyDefeated: () => {
           this.handleEnemyDefeated();
         },
@@ -136,7 +144,22 @@ export class ForgottenDistrictScene extends Phaser.Scene {
         this.registry.set('initialSkills', nextSkills);
         this.combatSystem?.applySkillLevels(nextSkills);
       });
-      this.unsubscribers.push(offPause, offSettings, offRestart, offStartMission, offSkills);
+      const offLoadout = this.bridge.on(
+        BRIDGE_EVENT_NAMES.UI_APPLY_LOADOUT,
+        ({ equippedLoadout, weaponUpgrades }) => {
+          this.registry.set('initialLoadout', equippedLoadout);
+          this.registry.set('initialWeaponUpgrades', weaponUpgrades);
+          this.combatSystem?.applyLoadout(equippedLoadout, weaponUpgrades);
+        },
+      );
+      this.unsubscribers.push(
+        offPause,
+        offSettings,
+        offRestart,
+        offStartMission,
+        offSkills,
+        offLoadout,
+      );
     }
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
