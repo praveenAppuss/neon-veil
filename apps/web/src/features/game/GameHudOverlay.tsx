@@ -7,6 +7,8 @@ import {
   RefreshCw,
   Shield,
   Sparkles,
+  Volume2,
+  VolumeX,
   Waves,
 } from 'lucide-react';
 import {
@@ -30,6 +32,8 @@ interface GameHudOverlayProps {
   upgradePoints: number;
   levelUpEvent: LevelUpPayload | null;
   environmentEvent?: EnvironmentEventPayload | null;
+  isMuted?: boolean;
+  onToggleMute?: () => void;
   isPaused: boolean;
   isEnded: boolean;
   onPauseClick: () => void;
@@ -56,6 +60,8 @@ export function GameHudOverlay({
   upgradePoints,
   levelUpEvent,
   environmentEvent = null,
+  isMuted = false,
+  onToggleMute,
   isPaused,
   isEnded,
   onPauseClick,
@@ -253,6 +259,24 @@ export function GameHudOverlay({
               {enemies.nearbyCount}
             </span>
           </div>
+
+          {onToggleMute ? (
+            <button
+              type="button"
+              data-testid="hud-mute-toggle"
+              onClick={onToggleMute}
+              aria-label={isMuted ? 'Unmute Audio' : 'Mute Audio'}
+              aria-pressed={isMuted}
+              className={`pointer-events-auto inline-flex items-center gap-1.5 rounded border px-3 py-2 font-mono text-xs uppercase tracking-wider backdrop-blur-md transition-colors ${
+                isMuted
+                  ? 'border-rose-400/55 bg-rose-950/75 text-rose-200'
+                  : 'border-white/20 bg-veil-charcoal/85 text-slate-200 hover:border-cyan-300 hover:text-cyan-200'
+              }`}
+            >
+              {isMuted ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{isMuted ? 'Muted' : 'Audio'}</span>
+            </button>
+          ) : null}
 
           <button
             type="button"

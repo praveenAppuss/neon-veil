@@ -1,21 +1,54 @@
-/**
- * Non-intrusive UI audio feedback adapter.
- * Staged for Stage 9 Web Audio / Phaser SFX integration while maintaining
- * a clean, silent fallback when audio assets are disabled or unavailable.
- */
+import { audioManager, type GameSettings, type MusicTrackId } from '@neon-veil/shared';
+
 export interface UiAudioCueOptions {
   masterVolume?: number;
   sfxVolume?: number;
 }
 
+/**
+ * UI & route-level adapter connecting React UI interactions and persisted
+ * user settings cleanly to the centralized @neon-veil/game AudioManager.
+ */
 class AudioFeedbackService {
   private lastCueTimestamp = 0;
 
-  public triggerHover(_options?: UiAudioCueOptions): void {
+  public syncSettings(settings: Partial<GameSettings>): void {
+    audioManager.applySettings(settings);
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.classList.toggle('nv-reduced-motion', Boolean(settings.reducedMotion));
+    }
+  }
+
+  public syncRouteMusic(pathname: string): void {
+    let trackId: MusicTrackId = 'menu';
+    if (
+      pathname.startsWith('/world') ||
+      pathname.startsWith('/arsenal') ||
+      pathname.startsWith('/progression')
+    ) {
+      trackId = 'mission_select';
+    } else if (pathname.startsWith('/play')) {
+      return;
+    }
+    audioManager.stopAmbient();
+    audioManager.transitionMusic(trackId, 380);
+  }
+
+  public triggerHover(options?: UiAudioCueOptions): void {
+    if (options) {
+      audioManager.applySettings(options);
+    }
+    audioManager.unlock();
+    audioManager.playSfx('ui_hover');
     this.recordCue();
   }
 
-  public triggerConfirm(_options?: UiAudioCueOptions): void {
+  public triggerConfirm(options?: UiAudioCueOptions): void {
+    if (options) {
+      audioManager.applySettings(options);
+    }
+    audioManager.unlock();
+    audioManager.playSfx('ui_confirm');
     this.recordCue();
   }
 

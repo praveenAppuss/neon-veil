@@ -1,8 +1,10 @@
-import { Home, Play } from 'lucide-react';
+import { Home, Play, Volume2, VolumeX } from 'lucide-react';
 import { GAME_IDENTITY } from '@neon-veil/shared';
 
 interface PauseMenuOverlayProps {
   districtName: string;
+  isMuted?: boolean;
+  onToggleMute?: () => void;
   onResume: () => void;
   onMainMenu: () => void;
 }
@@ -12,6 +14,8 @@ interface PauseMenuOverlayProps {
  */
 export function PauseMenuOverlay({
   districtName,
+  isMuted = false,
+  onToggleMute,
   onResume,
   onMainMenu,
 }: PauseMenuOverlayProps) {
@@ -46,6 +50,22 @@ export function PauseMenuOverlay({
             <Play className="h-4 w-4 text-veil-cyan" />
             <span>Resume</span>
           </button>
+
+          {onToggleMute ? (
+            <button
+              type="button"
+              data-testid="pause-mute-toggle"
+              onClick={onToggleMute}
+              className="inline-flex items-center justify-center gap-2.5 rounded border border-white/15 bg-veil-surface/80 px-5 py-2.5 font-mono text-xs uppercase tracking-[0.18em] text-slate-200 transition-all hover:border-cyan-400/50 hover:text-cyan-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+            >
+              {isMuted ? (
+                <VolumeX className="h-4 w-4 text-rose-300" />
+              ) : (
+                <Volume2 className="h-4 w-4 text-veil-cyan" />
+              )}
+              <span>{isMuted ? 'Audio Muted (Unmute)' : 'Audio Active (Mute)'}</span>
+            </button>
+          ) : null}
 
           <button
             type="button"

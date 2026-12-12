@@ -1,4 +1,4 @@
-import { useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   BRIDGE_EVENT_NAMES,
@@ -8,6 +8,7 @@ import {
 import type { GameBridge } from '@neon-veil/game';
 import { GameHudOverlay } from '../features/game/GameHudOverlay';
 import { clearPlayerDeath } from '../features/game/gameShellSlice';
+import { MissionIntroOverlay } from '../features/game/MissionIntroOverlay';
 import { MissionResultOverlay } from '../features/game/MissionResultOverlay';
 import { PauseMenuOverlay } from '../features/game/PauseMenuOverlay';
 import { PhaserCanvas } from '../features/game/PhaserCanvas';
@@ -16,6 +17,7 @@ import {
   recordMissionCompletionLocal,
   setActiveMissionId,
 } from '../features/progression/progressionSlice';
+import { toggleMuted } from '../features/settings/settingsSlice';
 import { useAppDispatch, useAppSelector } from '../hooks/storeHooks';
 import { audioFeedback } from '../services/audioFeedback';
 
@@ -40,6 +42,17 @@ export function PlayPage() {
     environmentEvent,
   } = useAppSelector((state) => state.gameShell);
   const progression = useAppSelector((state) => state.progression);
+  const settings = useAppSelector((state) => state.settings);
+  const [introVisible, setIntroVisible] = useState(true);
+
+  useEffect(() => {
+    audioFeedback.syncSettings(settings);
+  }, [settings]);
+
+  const handleToggleMute = useCallback(() => {
+    dispatch(toggleMuted());
+    audioFeedback.triggerConfirm();
+  }, [dispatch]);
 
   const isDead = combatHud.health.isDead || deathSummary !== null;
   const effectiveFailure =
@@ -86,6 +99,7 @@ export function PlayPage() {
   const handleReplayOrRetry = useCallback(() => {
     audioFeedback.triggerConfirm();
     dispatch(clearPlayerDeath());
+    setIntroVisible(true);
     bridgeRef.current?.emit(BRIDGE_EVENT_NAMES.UI_RESTART_DISTRICT, {});
   }, [dispatch]);
 
@@ -94,6 +108,7 @@ export function PlayPage() {
       audioFeedback.triggerConfirm();
       dispatch(setActiveMissionId(nextMissionId));
       dispatch(clearPlayerDeath());
+      setIntroVisible(true);
       bridgeRef.current?.emit(BRIDGE_EVENT_NAMES.UI_START_MISSION, {
         missionId: nextMissionId,
       });
@@ -131,14 +146,26 @@ export function PlayPage() {
         upgradePoints={progression.upgradePoints}
         levelUpEvent={levelUpEvent}
         environmentEvent={environmentEvent}
+        isMuted={Boolean(settings.muted)}
+        onToggleMute={handleToggleMute}
         isPaused={isPaused}
         isEnded={isEnded}
         onPauseClick={handlePause}
       />
 
+      <MissionIntroOverlay
+        visible={introVisible && !isPaused && !isEnded}
+        environmentId={progression.currentEnvironmentId ?? 'neon_city'}
+        missionId={progression.currentMissionId}
+        reducedMotion={Boolean(settings.reducedMotion)}
+        onDismiss={() => setIntroVisible(false)}
+      />
+
       {isPaused && !isEnded ? (
         <PauseMenuOverlay
           districtName={districtName}
+          isMuted={Boolean(settings.muted)}
+          onToggleMute={handleToggleMute}
           onResume={handleResume}
           onMainMenu={handleMainMenu}
         />

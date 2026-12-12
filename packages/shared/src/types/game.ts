@@ -199,6 +199,10 @@ export interface GameSettings {
   masterVolume: number;
   musicVolume: number;
   sfxVolume: number;
+  ambientVolume?: number;
+  muted?: boolean;
+  audioEnabled?: boolean;
   fullscreenPreferred: boolean;
   graphicsQuality: GraphicsQuality;
+  reducedMotion?: boolean;
 }

@@ -15,6 +15,7 @@ import { BootScene } from '../scenes/BootScene';
 import { ForgottenDistrictScene } from '../scenes/ForgottenDistrictScene';
 import { MainMenuScene } from '../scenes/MainMenuScene';
 import { PreloaderScene } from '../scenes/PreloaderScene';
+import { audioManager } from '../systems/AudioManager';
 
 export interface NeonVeilGameInstance {
   game: Phaser.Game;
@@ -90,6 +91,11 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
 
   const unsubscribeSettings = bridge.on(BRIDGE_EVENT_NAMES.UI_APPLY_SETTINGS, (nextSettings) => {
     game.registry.set('settings', nextSettings);
+    audioManager.applySettings(nextSettings);
+  });
+
+  const unsubscribeMusic = bridge.on(BRIDGE_EVENT_NAMES.UI_PLAY_MUSIC, ({ trackId }) => {
+    audioManager.transitionMusic(trackId);
   });
 
   return {
@@ -104,6 +110,8 @@ export function createNeonVeilGame(options: CreateNeonVeilGameOptions): NeonVeil
       unsubscribeResize();
       unsubscribeNav();
       unsubscribeSettings();
+      unsubscribeMusic();
+      audioManager.stopAmbient();
       bridge.clear();
       game.destroy(true);
     },

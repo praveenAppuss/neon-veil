@@ -62,6 +62,7 @@ export const BRIDGE_EVENT_NAMES = {
   UI_SET_PAUSED: 'ui:set_paused',
   UI_RESTART_DISTRICT: 'ui:restart_district',
   UI_START_MISSION: 'ui:start_mission',
+  UI_PLAY_MUSIC: 'ui:play_music',
 } as const;
 
 export const OBJECTIVE_TYPES = [

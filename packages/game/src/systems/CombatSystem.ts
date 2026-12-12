@@ -84,10 +84,10 @@ export class CombatSystem {
     );
     this.player.setMoveSpeed(this.playerStats.getEffectiveMoveSpeed(PLAYER_MOVE_SPEED));
     this.damageSystem = new DamageSystem();
-    this.vfxSystem = new CombatVfxSystem(scene);
+    this.vfxSystem = new CombatVfxSystem(scene, Boolean(settings?.reducedMotion));
     this.audioSystem = new CombatAudioSystem();
     if (settings) {
-      this.audioSystem.setVolumes(settings.masterVolume, settings.sfxVolume);
+      this.audioSystem.applySettings(settings);
     }
 
     this.projectileSystem = new ProjectileSystem(scene);
@@ -167,6 +167,13 @@ export class CombatSystem {
             rolled.isCritical ? 0xfbbf24 : proj.color,
             rolled.isCritical ? 1.55 : proj.weaponId === 'energy_weapon' ? 1.4 : 0.9,
           );
+          this.vfxSystem.spawnDamagePopup(
+            enemy.container.x,
+            enemy.container.y - 16,
+            finalDamage,
+            rolled.isCritical,
+          );
+          this.audioSystem.trigger('hit_confirm');
           this.projectileSystem.recycle(proj);
           this.enemyAISystem.handleEnemyHit(enemy, finalDamage, kb.vx, kb.vy, this.scene.time.now);
           this.emitHudSnapshot(this.scene.time.now, true);
@@ -195,12 +202,17 @@ export class CombatSystem {
   }
 
   public applySettings(settings: GameSettings): void {
-    this.audioSystem.setVolumes(settings.masterVolume, settings.sfxVolume);
+    this.audioSystem.applySettings(settings);
+    this.vfxSystem.setReducedMotion(Boolean(settings.reducedMotion));
   }
 
   public applySkillLevels(skills: SkillLevelsMap): void {
+    const prevMaxHp = this.playerHealth.getMaxHp();
     const attrs = this.playerStats.setSkillLevels(skills);
     this.playerHealth.setMaxHp(attrs.maxHealth, true);
+    if (attrs.maxHealth > prevMaxHp) {
+      this.audioSystem.trigger('player_heal');
+    }
     this.player.setMoveSpeed(this.playerStats.getEffectiveMoveSpeed(PLAYER_MOVE_SPEED));
     this.weaponSystem.setReloadDurationMultiplier(attrs.reloadDurationMultiplier);
     this.emitHudSnapshot(this.scene.time.now, true);
@@ -237,7 +249,9 @@ export class CombatSystem {
     // Handle weapon slot switching (1 / 2 / 3)
     const switchSlot = this.input.consumeSlotSwitch();
     if (switchSlot && this.weaponSystem.switchSlot(switchSlot)) {
-      this.player.setWeaponColor(this.weaponSystem.getActiveConfig().projectileColor);
+      const nextCfg = this.weaponSystem.getActiveConfig();
+      this.player.setWeaponColor(nextCfg.projectileColor);
+      this.audioSystem.trigger('weapon_switch', nextCfg.id);
       this.emitHudSnapshot(nowMs, true);
     }
 
@@ -338,10 +352,12 @@ export class CombatSystem {
     this.player.triggerDamageFeedback(nowMs);
     this.audioSystem.trigger('player_damage');
     this.vfxSystem.shakeCamera(0.007, 160);
+    this.vfxSystem.flashScreen(0xf43f5e, 0.2, 140);
     this.emitHudSnapshot(nowMs, true);
 
     if (result.died && !this.deathEmitted) {
       this.deathEmitted = true;
+      this.audioSystem.trigger('player_death');
       this.player.stop();
       this.input.resetKeys();
       this.projectileSystem.clearAll();
