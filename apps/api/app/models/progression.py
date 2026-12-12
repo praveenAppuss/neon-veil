@@ -1,0 +1,25 @@
+from __future__ import annotations
+
+from sqlalchemy import JSON, Integer, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base, TimestampMixin
+
+
+class PlayerProgression(Base, TimestampMixin):
+    """Persists mission completion records, XP, and level progression."""
+
+    __tablename__ = "player_progressions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    profile_key: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    total_xp: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    level: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    current_mission_id: Mapped[str] = mapped_column(
+        String(96),
+        default="mission-01-signal-breach",
+        nullable=False,
+    )
+    completed_mission_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    missions_completed_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_eliminations: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

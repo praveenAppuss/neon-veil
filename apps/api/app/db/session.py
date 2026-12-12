@@ -4,12 +4,14 @@ from collections.abc import Generator
 from dataclasses import dataclass
 import logging
 
+from fastapi import status
 from sqlalchemy import Engine, create_engine, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import Settings, get_settings
+from app.core.exceptions import AppError
 
 logger = logging.getLogger("neon_veil.api.db")
 
@@ -48,10 +50,22 @@ def get_db() -> Generator[Session, None, None]:
     """FastAPI dependency yielding a SQLAlchemy Session when DB is configured."""
     factory = get_session_factory()
     if factory is None:
-        raise RuntimeError("Database is not configured. Set DATABASE_URL to enable persistence.")
+        raise AppError(
+            message="Database is not configured. Set DATABASE_URL to enable persistence.",
+            code="DATABASE_UNAVAILABLE",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        )
     db = factory()
     try:
         yield db
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.warning("Database operation failed: %s", exc.__class__.__name__)
+        raise AppError(
+            message="Database persistence is temporarily unavailable.",
+            code="DATABASE_UNAVAILABLE",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        ) from exc
     finally:
         db.close()
 
