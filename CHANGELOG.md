@@ -6,6 +6,14 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 11 — Boss Battles, Advanced Enemy AI & Combat Intelligence
+- Upgraded enemy AI in `@neon-veil/game` (`lineOfSight.ts`, `EnemyAISystem.ts`) to a reusable 9-state behavioral machine (`idle`, `patrol`, `detection`, `chase`, `attack`, `retreat`, `search`, `take_damage`, `death`) with anti-stuck obstacle flank steering, LOS-broken search memory, and stun/recovery windows.
+- Expanded enemy archetypes (`enemies.ts`, `EnemyUnit.ts`) with distinct **Cyber Soldier**, **Assassin**, **Heavy Guard**, **Ranged Hunter**, and **Elite Commander** units alongside backward-compatible Security Drones and Heavy Units, complete with procedural visual chassis and alert telemetry (`!` / `?`).
+- Built reusable multi-phase Boss Battle Architecture (`BOSS_CATALOG`, `bossLogic.ts`, `BossEntity.ts`, `BossSystem.ts`) introducing **BOSS 01 — THE WARDEN** (heavy energy spread, telegraphed ground shockwave, Aegis Shield defense, Phase 3 orbital plasma bombardment) and **BOSS 02 — PHANTOM ZERO** (telegraphed phase dash, spiral/crossfire bursts, Phantom Cloak defensive mode, Phase 3 singularity vortex) with 3 health-gated combat phases and overheat vulnerability windows.
+- Integrated Boss Raids (`mission-11-warden-citadel`, `mission-12-phantom-zenith`) into `MissionManager` (`defeat_boss` objective), `WorldCommandMap`, `GameHudOverlay` (Phase 1–3 Boss Battle HUD, shield/vulnerability badges, telegraph warnings), `MissionResultOverlay` bounty banners, and `AudioManager` (`boss_*` synthesized SFX).
+- Extended `apps/api` (`PlayerProgression` + Alembic migration `20261212_0005`, `world_progression.py`, `progression_service.py`) to persist `defeated_boss_ids`, validate boss-to-mission claims, and grant first-clear Weapon Credit bounties once per boss defeat.
+- Verified with expanded Stage 11 Vitest (`advancedEnemyAi.test.ts`, `bossSystem.test.ts`, `BossBattleHud.test.tsx`), Pytest (`test_boss_mission_unlocks_and_defeat_persistence`), TypeScript checks, production Vite build, and live browser gameplay verification.
+
 ### Stage 10 — Audio Engine, Sound Effects & Cinematic Polish
 - Built centralized multi-channel `AudioManager` (`@neon-veil/shared` / `@neon-veil/game`) using 100% original Web Audio API procedural synthesis (`AUDIO_ATTRIBUTION`), `GainNode` buses (`master`, `music`, `sfx`, `ambient`), procedural `AudioBuffer` caching, and per-cue cooldown throttling.
 - Integrated 7 synthesized cyberpunk music tracks (`menu`, `mission_select`, `gameplay`, `combat`, `boss`, `victory`, `failure`) with smooth crossfading, route-aware switching (`GameViewportLayout`), dynamic wave/boss combat transitions, and environment-tuned ambient loops (`startAmbient`).

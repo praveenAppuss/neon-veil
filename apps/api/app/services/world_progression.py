@@ -27,6 +27,18 @@ MISSION_TO_ENVIRONMENT: dict[str, str] = {
     "mission-08-sentinel-audit": "cyber_research",
     "mission-09-last-signal": "rooftop_district",
     "mission-10-skybridge-defense": "rooftop_district",
+    "mission-11-warden-citadel": "neon_city",
+    "mission-12-phantom-zenith": "rooftop_district",
+}
+
+BOSS_FIRST_CLEAR_CREDITS: dict[str, int] = {
+    "the_warden": 180,
+    "phantom_zero": 260,
+}
+
+MISSION_EXPECTED_BOSS: dict[str, str] = {
+    "mission-11-warden-citadel": "the_warden",
+    "mission-12-phantom-zenith": "phantom_zero",
 }
 
 
@@ -46,6 +58,9 @@ def ensure_world_initialized(record: PlayerProgression) -> None:
 
     if not isinstance(record.mission_results, dict):
         record.mission_results = {}
+
+    bosses = [b for b in (record.defeated_boss_ids or []) if b in BOSS_FIRST_CLEAR_CREDITS]
+    record.defeated_boss_ids = bosses
 
 
 def evaluate_world_unlocks(record: PlayerProgression) -> None:
@@ -82,6 +97,8 @@ def evaluate_world_unlocks(record: PlayerProgression) -> None:
         "mission-08-sentinel-audit": "cyber_research" in env_set,
         "mission-09-last-signal": "rooftop_district" in env_set,
         "mission-10-skybridge-defense": "rooftop_district" in env_set,
+        "mission-11-warden-citadel": "mission-01-signal-breach" in completed or level >= 2,
+        "mission-12-phantom-zenith": "rooftop_district" in env_set,
     }
 
     unlocked_missions = list(record.unlocked_mission_ids or [])
@@ -121,6 +138,35 @@ def record_mission_result(
         "last_completed_at": datetime.now(timezone.utc).isoformat(),
     }
     record.mission_results = results
+
+
+def record_boss_defeat(
+    record: PlayerProgression,
+    mission_id: str,
+    boss_id: str | None,
+) -> int:
+    """Validate and persist a boss defeat, returning extra Weapon Credits for first clear."""
+    if not boss_id:
+        return 0
+    if boss_id not in BOSS_FIRST_CLEAR_CREDITS:
+        raise AppError(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="INVALID_BOSS_ID",
+            message=f"Unknown boss id '{boss_id}'.",
+        )
+    expected_boss = MISSION_EXPECTED_BOSS.get(mission_id)
+    if expected_boss != boss_id:
+        raise AppError(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="BOSS_MISSION_MISMATCH",
+            message=f"Boss '{boss_id}' cannot be claimed from mission '{mission_id}'.",
+        )
+    defeated = list(record.defeated_boss_ids or [])
+    if boss_id in defeated:
+        return 0
+    defeated.append(boss_id)
+    record.defeated_boss_ids = defeated
+    return BOSS_FIRST_CLEAR_CREDITS[boss_id]
 
 
 def select_world_target(

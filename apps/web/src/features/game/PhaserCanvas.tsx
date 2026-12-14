@@ -16,6 +16,8 @@ import { useAppDispatch, useAppSelector } from '../../hooks/storeHooks';
 import {
   resetEngineState,
   setActiveScene,
+  setBossDefeated,
+  setBossHud,
   setCombatHud,
   setDistrictInfo,
   setEngineBooting,
@@ -132,6 +134,12 @@ export function PhaserCanvas({
     const offEnvEvent = bridge.on(BRIDGE_EVENT_NAMES.GAME_ENVIRONMENT_EVENT, (payload) => {
       dispatch(setEnvironmentEvent(payload));
     });
+    const offBossUpdated = bridge.on(BRIDGE_EVENT_NAMES.GAME_BOSS_UPDATED, (snapshot) => {
+      dispatch(setBossHud(snapshot));
+    });
+    const offBossDefeated = bridge.on(BRIDGE_EVENT_NAMES.GAME_BOSS_DEFEATED, (payload) => {
+      dispatch(setBossDefeated(payload));
+    });
 
     try {
       instance = createNeonVeilGame({
@@ -178,6 +186,8 @@ export function PhaserCanvas({
       offMissionFailed();
       offLevelUp();
       offEnvEvent();
+      offBossUpdated();
+      offBossDefeated();
       resizeObserver?.disconnect();
       instance?.destroy();
       bridgeRef.current = null;

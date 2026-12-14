@@ -9,6 +9,7 @@ class MissionCompletionRequest(BaseModel):
     xp_earned: int = Field(ge=0, le=50000)
     enemies_eliminated: int = Field(ge=0, le=5000)
     next_mission_id: str | None = Field(default=None, max_length=96)
+    boss_defeated_id: str | None = Field(default=None, max_length=64)
 
 
 class PurchaseUpgradeRequest(BaseModel):
@@ -75,3 +76,4 @@ class ProgressionResponse(BaseModel):
     unlocked_environment_ids: list[str]
     unlocked_mission_ids: list[str]
     mission_results: dict[str, MissionResultResponse]
+    defeated_boss_ids: list[str]

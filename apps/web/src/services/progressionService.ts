@@ -1,5 +1,6 @@
 import {
   API_PATHS_PROGRESSION,
+  BOSS_IDS,
   DEFAULT_ENVIRONMENT_ID,
   DEFAULT_EQUIPPED_LOADOUT,
   ENVIRONMENT_IDS,
@@ -9,6 +10,7 @@ import {
   WEAPON_IDS,
   normalizeSkillLevels,
   normalizeWeaponUpgradeLevels,
+  type BossId,
   type EnvironmentId,
   type MissionCompletionRecord,
   type PlayerAttributes,
@@ -62,6 +64,7 @@ export interface BackendProgressionPayload {
       last_completed_at: string;
     }
   >;
+  defeated_boss_ids?: string[];
 }
 
 export interface RecordMissionCompletionRequest {
@@ -70,6 +73,7 @@ export interface RecordMissionCompletionRequest {
   xp_earned: number;
   enemies_eliminated: number;
   next_mission_id: string | null;
+  boss_defeated_id?: string | null;
 }
 
 export interface EquipWeaponRequest {
@@ -94,6 +98,10 @@ function isEnvironmentId(value: unknown): value is EnvironmentId {
 
 function isWeaponId(value: unknown): value is WeaponId {
   return typeof value === 'string' && (WEAPON_IDS as readonly string[]).includes(value);
+}
+
+function isBossId(value: unknown): value is BossId {
+  return typeof value === 'string' && (BOSS_IDS as readonly string[]).includes(value);
 }
 
 function mapAttributes(raw: BackendProgressionPayload['attributes']): PlayerAttributes {
@@ -176,6 +184,9 @@ function mapFromBackend(data: BackendProgressionPayload): PlayerProgressionSnaps
       ? data.unlocked_mission_ids.filter((id): id is string => typeof id === 'string')
       : [...STARTER_MISSION_IDS],
     missionResults: mapMissionResults(data.mission_results),
+    defeatedBossIds: Array.isArray(data.defeated_boss_ids)
+      ? data.defeated_boss_ids.filter(isBossId)
+      : [],
   };
 }
 

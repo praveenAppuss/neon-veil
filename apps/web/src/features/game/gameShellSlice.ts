@@ -2,6 +2,8 @@ import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import {
   DISTRICT_METADATA,
   SCENE_KEYS,
+  type BossDefeatedPayload,
+  type BossHudSnapshot,
   type CombatHudSnapshot,
   type EnvironmentEventPayload,
   type GameDistrictInfo,
@@ -36,6 +38,7 @@ export const INITIAL_COMBAT_HUD: CombatHudSnapshot = {
     totalAlive: 0,
     defeatedCount: 0,
   },
+  boss: null,
 };
 
 export interface GameShellState {
@@ -111,9 +114,28 @@ export const gameShellSlice = createSlice({
       state.sectorLabel = action.payload.sectorLabel;
     },
     setCombatHud(state, action: PayloadAction<CombatHudSnapshot>) {
-      state.combatHud = action.payload;
+      state.combatHud = {
+        ...action.payload,
+        boss: action.payload.boss !== undefined ? action.payload.boss : state.combatHud.boss ?? null,
+      };
       if (!action.payload.health.isDead) {
         state.deathSummary = null;
+      }
+    },
+    setBossHud(state, action: PayloadAction<BossHudSnapshot | null>) {
+      state.combatHud.boss = action.payload;
+    },
+    setBossDefeated(state, action: PayloadAction<BossDefeatedPayload>) {
+      if (state.combatHud.boss && state.combatHud.boss.bossId === action.payload.bossId) {
+        state.combatHud.boss = {
+          ...state.combatHud.boss,
+          hp: 0,
+          hpPercent: 0,
+          defeated: true,
+          shieldActive: false,
+          vulnerable: false,
+          activeTelegraph: null,
+        };
       }
     },
     setPlayerDied(state, action: PayloadAction<PlayerDeathPayload>) {
@@ -169,6 +191,8 @@ export const {
   setPaused,
   setDistrictInfo,
   setCombatHud,
+  setBossHud,
+  setBossDefeated,
   setPlayerDied,
   setMissionSnapshot,
   setMissionCompleted,

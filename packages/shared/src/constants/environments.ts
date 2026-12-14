@@ -1,3 +1,5 @@
+import type { BossId } from './bosses';
+
 export const ENVIRONMENT_IDS = [
   'neon_city',
   'underground_sector',
@@ -133,6 +135,7 @@ export interface WorldMissionMeta {
   unlockRequirementLabel: string;
   requiredMissionId?: string;
   requiredLevel?: number;
+  bossId?: BossId;
 }
 
 export const WORLD_MISSION_METADATA: readonly WorldMissionMeta[] = [
@@ -303,6 +306,41 @@ export const WORLD_MISSION_METADATA: readonly WorldMissionMeta[] = [
     requiredMissionId: 'mission-07-lab-extraction',
     requiredLevel: 4,
   },
+  {
+    id: 'mission-11-warden-citadel',
+    orderNumber: 11,
+    title: 'BOSS RAID: THE WARDEN',
+    environmentId: 'neon_city',
+    isOptional: true,
+    difficultyRating: 3,
+    difficultyLabel: 'Elevated',
+    description:
+      'High-priority boss interception: confront Aegis Armored Commander THE WARDEN inside the Substation Courtyard.',
+    nextMissionId: 'mission-03-sublevel-tap',
+    baseMissionXp: 680,
+    xpPerElimination: 45,
+    unlockRequirementLabel: 'Complete Mission 01: Signal Breach',
+    requiredMissionId: 'mission-01-signal-breach',
+    bossId: 'the_warden',
+  },
+  {
+    id: 'mission-12-phantom-zenith',
+    orderNumber: 12,
+    title: 'BOSS RAID: PHANTOM ZERO',
+    environmentId: 'rooftop_district',
+    isOptional: true,
+    difficultyRating: 5,
+    difficultyLabel: 'Apex',
+    description:
+      'Apex boss confrontation on Zenith Spire against experimental combat machine PHANTOM ZERO.',
+    nextMissionId: null,
+    baseMissionXp: 1100,
+    xpPerElimination: 65,
+    unlockRequirementLabel: 'Unlock Rooftop District',
+    requiredMissionId: 'mission-07-lab-extraction',
+    requiredLevel: 4,
+    bossId: 'phantom_zero',
+  },
 ];
 
 export const WORLD_MISSION_ID_SET = new Set(WORLD_MISSION_METADATA.map((m) => m.id));
@@ -382,6 +420,8 @@ export function evaluateMissionUnlocks(params: {
     'mission-08-sentinel-audit': envSet.has('cyber_research'),
     'mission-09-last-signal': envSet.has('rooftop_district'),
     'mission-10-skybridge-defense': envSet.has('rooftop_district'),
+    'mission-11-warden-citadel': completed.has('mission-01-signal-breach') || params.level >= 2,
+    'mission-12-phantom-zenith': envSet.has('rooftop_district'),
   };
 
   for (const mission of WORLD_MISSION_METADATA) {

@@ -46,3 +46,4 @@ class PlayerProgression(Base, TimestampMixin):
     mission_results: Mapped[dict[str, dict[str, int | str]]] = mapped_column(
         JSON, default=dict, nullable=False
     )
+    defeated_boss_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)

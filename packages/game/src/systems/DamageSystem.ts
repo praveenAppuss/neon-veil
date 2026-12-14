@@ -1,12 +1,19 @@
-import type { WeaponId } from '@neon-veil/shared';
+import type { BossId, WeaponId } from '@neon-veil/shared';
+import type { EnemyArchetypeId } from '../config/enemies';
 
-export type CombatTargetKind = 'player' | 'security_drone' | 'cyber_soldier' | 'heavy_unit';
+export type CombatTargetKind = 'player' | EnemyArchetypeId | BossId;
 
 const ARMOR_REDUCTION_BY_TARGET: Record<CombatTargetKind, number> = {
   player: 0,
   security_drone: 0,
   cyber_soldier: 0.08,
+  assassin: 0.04,
+  ranged_hunter: 0.05,
+  elite_commander: 0.16,
   heavy_unit: 0.22,
+  heavy_guard: 0.25,
+  the_warden: 0.26,
+  phantom_zero: 0.18,
 };
 
 /**
