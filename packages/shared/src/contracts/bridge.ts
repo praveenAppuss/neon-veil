@@ -20,6 +20,11 @@ import type {
   WeaponLoadoutUpdatePayload,
   WeaponUnlockedPayload,
 } from '../types/game';
+import type {
+  CoopEnemyState,
+  CoopPlayerCombatState,
+  PlayerAnimationState,
+} from '../types/multiplayer';
 
 export interface GameToUiEventMap {
   [BRIDGE_EVENT_NAMES.ENGINE_READY]: GameSceneState;
@@ -38,6 +43,22 @@ export interface GameToUiEventMap {
   [BRIDGE_EVENT_NAMES.GAME_ENVIRONMENT_EVENT]: EnvironmentEventPayload;
   [BRIDGE_EVENT_NAMES.GAME_BOSS_UPDATED]: BossHudSnapshot | null;
   [BRIDGE_EVENT_NAMES.GAME_BOSS_DEFEATED]: BossDefeatedPayload;
+  [BRIDGE_EVENT_NAMES.GAME_COOP_LOCAL_PLAYER_MOVE]: {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    angleRad: number;
+    animState: PlayerAnimationState;
+    hp: number;
+    maxHp: number;
+  };
+  [BRIDGE_EVENT_NAMES.GAME_COOP_ATTACK_ENEMY]: {
+    targetId: string;
+    weaponId: string;
+    rawDamage: number;
+    isCritical: boolean;
+  };
 }
 
 export interface UiToGameEventMap {
@@ -50,6 +71,8 @@ export interface UiToGameEventMap {
   [BRIDGE_EVENT_NAMES.UI_RESTART_DISTRICT]: Record<string, never>;
   [BRIDGE_EVENT_NAMES.UI_START_MISSION]: { missionId: string };
   [BRIDGE_EVENT_NAMES.UI_PLAY_MUSIC]: { trackId: MusicTrackId };
+  [BRIDGE_EVENT_NAMES.UI_COOP_REMOTE_PLAYERS]: { players: CoopPlayerCombatState[] };
+  [BRIDGE_EVENT_NAMES.UI_COOP_ENEMY_STATE]: { enemies: CoopEnemyState[] };
 }
 
 export type BridgeEventMap = GameToUiEventMap & UiToGameEventMap;

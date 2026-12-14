@@ -43,6 +43,8 @@ export const API_PATHS_MULTIPLAYER = {
   status: '/multiplayer/status',
   rooms: '/multiplayer/rooms',
   ws: '/multiplayer/ws',
+  claimReward: '/multiplayer/sessions/claim-reward',
+  history: '/multiplayer/history',
 } as const;
 
 export const API_PATHS_ACHIEVEMENTS = {
@@ -71,6 +73,8 @@ export const BRIDGE_EVENT_NAMES = {
   GAME_ENVIRONMENT_EVENT: 'game:environment_event',
   GAME_BOSS_UPDATED: 'game:boss_updated',
   GAME_BOSS_DEFEATED: 'game:boss_defeated',
+  GAME_COOP_LOCAL_PLAYER_MOVE: 'game:coop_local_player_move',
+  GAME_COOP_ATTACK_ENEMY: 'game:coop_attack_enemy',
   UI_RESIZE_REQUEST: 'ui:resize_request',
   UI_NAVIGATE_SCENE: 'ui:navigate_scene',
   UI_APPLY_SETTINGS: 'ui:apply_settings',
@@ -80,6 +84,8 @@ export const BRIDGE_EVENT_NAMES = {
   UI_RESTART_DISTRICT: 'ui:restart_district',
   UI_START_MISSION: 'ui:start_mission',
   UI_PLAY_MUSIC: 'ui:play_music',
+  UI_COOP_REMOTE_PLAYERS: 'ui:coop_remote_players',
+  UI_COOP_ENEMY_STATE: 'ui:coop_enemy_state',
 } as const;
 
 export const OBJECTIVE_TYPES = [

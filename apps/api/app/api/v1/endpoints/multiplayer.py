@@ -1,14 +1,25 @@
 from __future__ import annotations
 
 import logging
+from typing import Any
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, WebSocket, WebSocketDisconnect, status
+from sqlalchemy.orm import Session
 
+from app.api.deps import get_bearer_token_claims, get_db
 from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError
+from app.core.rate_limit import enforce_rate_limit
 from app.core.security import decode_token
-from app.schemas.multiplayer import MultiplayerRoomsListResponse, MultiplayerStatusResponse
+from app.schemas.multiplayer import (
+    CoopClaimRewardRequestSchema,
+    CoopClaimRewardResponseSchema,
+    CoopMatchHistoryResponseSchema,
+    MultiplayerRoomsListResponse,
+    MultiplayerStatusResponse,
+)
+from app.services.coop_rewards import claim_coop_session_reward
 from app.services.multiplayer_service import MultiplayerHub
 
 logger = logging.getLogger("neon_veil.multiplayer.ws")
@@ -79,6 +90,40 @@ def list_multiplayer_rooms(
         rooms=hub.list_rooms(),
         presence=hub.get_presence_snapshot(),
     )
+
+
+@router.post(
+    "/sessions/claim-reward",
+    response_model=CoopClaimRewardResponseSchema,
+    summary="Claim server-validated rewards from a completed co-op session",
+)
+def claim_coop_reward_endpoint(
+    payload: CoopClaimRewardRequestSchema,
+    _: None = Depends(enforce_rate_limit),
+    claims: dict[str, Any] = Depends(get_bearer_token_claims),
+    db: Session = Depends(get_db),
+    hub: MultiplayerHub = Depends(get_hub_from_request),
+) -> CoopClaimRewardResponseSchema:
+    return claim_coop_session_reward(
+        session=db,
+        hub=hub,
+        profile_key=str(claims["sub"]),
+        session_id=payload.session_id,
+    )
+
+
+@router.get(
+    "/history",
+    response_model=CoopMatchHistoryResponseSchema,
+    summary="Retrieve verified co-op match history for the authenticated player",
+)
+def get_coop_history_endpoint(
+    _: None = Depends(enforce_rate_limit),
+    claims: dict[str, Any] = Depends(get_bearer_token_claims),
+    hub: MultiplayerHub = Depends(get_hub_from_request),
+) -> CoopMatchHistoryResponseSchema:
+    entries = hub.get_match_history(str(claims["sub"]))
+    return CoopMatchHistoryResponseSchema(entries=entries)
 
 
 @router.websocket("/ws")

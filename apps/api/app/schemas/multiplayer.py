@@ -62,3 +62,31 @@ class CreateRoomPayloadSchema(BaseModel):
     environmentId: str = Field(min_length=1, max_length=48)
     missionId: str = Field(min_length=1, max_length=96)
     capacity: int = Field(ge=2, le=4)
+
+
+class CoopClaimRewardRequestSchema(BaseModel):
+    session_id: str = Field(min_length=1, max_length=64)
+
+
+class CoopClaimRewardResponseSchema(BaseModel):
+    sessionId: str
+    claimed: bool
+    xpEarned: int
+    creditsEarned: int
+    newTotalXp: int
+    newLevel: int
+    multiplayerVictories: int
+
+
+class CoopMatchHistoryEntrySchema(BaseModel):
+    sessionId: str
+    missionId: str
+    xpEarned: int
+    creditsEarned: int
+    damageDealt: int
+    eliminations: int
+    completedAt: str
+
+
+class CoopMatchHistoryResponseSchema(BaseModel):
+    entries: list[CoopMatchHistoryEntrySchema]

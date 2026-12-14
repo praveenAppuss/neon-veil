@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 15 — Advanced Multiplayer Gameplay
+- Added cooperative multiplayer session, player movement sync, enemy/boss target sync, objective sync, team chat, individual reward, and match history contracts in `@neon-veil/shared` (`constants/multiplayer.ts`, `types/multiplayer.ts`, `contracts/bridge.ts`).
+- Built authoritative backend cooperative match engine (`apps/api/app/services/coop_session.py`) and verified server reward claim pipeline (`apps/api/app/services/coop_rewards.py`, `POST /api/v1/multiplayer/sessions/claim-reward`, `GET /api/v1/multiplayer/history`) with per-weapon damage caps, rate limits, HTML-escaped team chat, duplicate `coop:{session_id}` guard, and `team_player` achievement integration (`apps/api/tests/test_coop_gameplay.py`).
+- Added Phaser 3 remote teammate rendering (`RemotePlayerAvatar.ts`) and throttled `CoopSyncController.ts` bridge sync inside `ForgottenDistrictScene.ts` (`packages/game/tests/coopSync.test.ts`).
+- Built frontend Team HUD (`CoopHudOverlay.tsx`), teammate vitals, shared wave/objective controls, HTML-safe team chat, reconnection indicator, Victory/Defeat overlays, Co-op Match History panel, and integration tests (`apps/web/tests/CoopGameplay.test.tsx`).
+
 ### Stage 14 — Performance Optimization & Release Preparation
 - Implemented route-based `React.lazy` + `Suspense` splitting (`apps/web/src/app/router.tsx`) and Rollup `manualChunks` (`apps/web/vite.config.ts`), cutting initial entry chunk size from `2,008.73 kB` (`566.57 kB` gzip) down to `105.88 kB` (`31.09 kB` gzip) while isolating `vendor-phaser` (`1,208.02 kB`) strictly to game routes.
 - Optimized Phaser 3 simulation loops (`ProjectileSystem.ts`, `EnemyAISystem.ts`) using cached trigonometry and squared-distance bounds, hardened VFX scene-shutdown guards (`CombatVfxSystem.ts`), and added `this.tweens.killAll()` cleanup in `ForgottenDistrictScene.ts`.

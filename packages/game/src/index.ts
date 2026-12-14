@@ -10,6 +10,7 @@ export { PreloaderScene } from './scenes/PreloaderScene';
 export { MainMenuScene } from './scenes/MainMenuScene';
 export { ForgottenDistrictScene } from './scenes/ForgottenDistrictScene';
 export { PlayerCharacter, PLAYER_MOVE_SPEED } from './entities/PlayerCharacter';
+export { RemotePlayerAvatar, interpolateRemotePosition } from './entities/RemotePlayerAvatar';
 export { EnemyUnit } from './entities/EnemyUnit';
 export { BossEntity } from './entities/BossEntity';
 export {
@@ -21,6 +22,7 @@ export { CameraController, type CameraBoundsConfig } from './systems/CameraContr
 export { EnvironmentManager } from './systems/EnvironmentManager';
 export { AtmosphereSystem } from './systems/AtmosphereSystem';
 export { CombatSystem } from './systems/CombatSystem';
+export { CoopSyncController } from './systems/CoopSyncController';
 export { WeaponSystem } from './systems/WeaponSystem';
 export { HealthSystem, type HealthSystemConfig } from './systems/HealthSystem';
 export { DamageSystem, type CombatTargetKind } from './systems/DamageSystem';
