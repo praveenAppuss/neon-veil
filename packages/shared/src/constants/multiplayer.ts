@@ -6,6 +6,9 @@ export const MULTIPLAYER_HEARTBEAT_INTERVAL_MS = 15000;
 export const MULTIPLAYER_RECONNECT_BASE_MS = 1000;
 export const MULTIPLAYER_RECONNECT_MAX_MS = 16000;
 export const MULTIPLAYER_MAX_RECONNECT_ATTEMPTS = 5;
+export const MULTIPLAYER_PLAYER_SYNC_THROTTLE_MS = 60;
+export const MULTIPLAYER_CHAT_MAX_LENGTH = 240;
+export const MULTIPLAYER_CHAT_MAX_HISTORY = 50;
 
 export const MULTIPLAYER_ROOM_STATUSES = ['waiting', 'in_progress', 'closed'] as const;
 export type RoomStatus = (typeof MULTIPLAYER_ROOM_STATUSES)[number];
@@ -45,6 +48,10 @@ export const MULTIPLAYER_CLIENT_EVENT_TYPES = [
   'quick_match',
   'set_ready',
   'start_session',
+  'player_sync',
+  'coop_attack',
+  'coop_objective_action',
+  'team_chat',
 ] as const;
 export type MultiplayerClientEventType = (typeof MULTIPLAYER_CLIENT_EVENT_TYPES)[number];
 
@@ -59,6 +66,13 @@ export const MULTIPLAYER_SERVER_EVENT_TYPES = [
   'player_joined',
   'player_left',
   'session_started',
+  'coop_state_sync',
+  'player_state_updated',
+  'coop_enemy_updated',
+  'coop_objective_updated',
+  'coop_chat_message',
+  'coop_mission_completed',
+  'coop_mission_failed',
   'error',
 ] as const;
 export type MultiplayerServerEventType = (typeof MULTIPLAYER_SERVER_EVENT_TYPES)[number];

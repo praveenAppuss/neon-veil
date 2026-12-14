@@ -78,5 +78,67 @@ describe('Stage 12 Shared Multiplayer Contracts', () => {
         payload: null,
       }),
     ).toBe(false);
+
+    // Stage 15 real-time co-op event validation
+    expect(
+      isValidMultiplayerClientEvent({
+        type: 'player_sync',
+        payload: {
+          roomId: 'room-1',
+          x: 240,
+          y: 800,
+          vx: 120,
+          vy: 0,
+          angleRad: 0.4,
+          animState: 'moving',
+          hp: 100,
+          maxHp: 100,
+        },
+      }),
+    ).toBe(true);
+
+    expect(
+      isValidMultiplayerClientEvent({
+        type: 'coop_attack',
+        payload: {
+          roomId: 'room-1',
+          targetId: 'enemy-1',
+          weaponId: 'pistol',
+          rawDamage: 24,
+        },
+      }),
+    ).toBe(true);
+
+    expect(
+      isValidMultiplayerClientEvent({
+        type: 'coop_attack',
+        payload: {
+          roomId: 'room-1',
+          targetId: 'enemy-1',
+          weaponId: 'pistol',
+          rawDamage: 99999,
+        },
+      }),
+    ).toBe(false);
+
+    expect(
+      isValidMultiplayerClientEvent({
+        type: 'team_chat',
+        payload: {
+          roomId: 'room-1',
+          text: 'Cover the north relay!',
+        },
+      }),
+    ).toBe(true);
+
+    expect(
+      isValidMultiplayerClientEvent({
+        type: 'team_chat',
+        payload: {
+          roomId: 'room-1',
+          text: 'x'.repeat(241),
+        },
+      }),
+    ).toBe(false);
   });
 });
