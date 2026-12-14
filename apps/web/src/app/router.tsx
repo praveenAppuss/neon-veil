@@ -6,6 +6,7 @@ import { EngineShellPage } from '../pages/EngineShellPage';
 import { IntroPage } from '../pages/IntroPage';
 import { LandingPage } from '../pages/LandingPage';
 import { MainMenuPage } from '../pages/MainMenuPage';
+import { MultiplayerLobbyPage } from '../pages/MultiplayerLobbyPage';
 import { PlayPage } from '../pages/PlayPage';
 import { ProgressionPage } from '../pages/ProgressionPage';
 import { SettingsPage } from '../pages/SettingsPage';
@@ -44,6 +45,10 @@ export const router = createBrowserRouter([
   {
     path: '/world',
     element: <WorldMapPage />,
+  },
+  {
+    path: '/multiplayer',
+    element: <MultiplayerLobbyPage />,
   },
   {
     path: '/progression',

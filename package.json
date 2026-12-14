@@ -14,7 +14,7 @@
     "build": "npm --workspace=@neon-veil/shared run build && npm --workspace=@neon-veil/game run build && npm --workspace=@neon-veil/web run build",
     "build:web": "npm --workspace=@neon-veil/web run build",
     "typecheck": "npm --workspace=@neon-veil/shared run typecheck && npm --workspace=@neon-veil/game run typecheck && npm --workspace=@neon-veil/web run typecheck",
-    "test:js": "npm --workspace=@neon-veil/game run test && npm --workspace=@neon-veil/web run test"
+    "test:js": "npm --workspace=@neon-veil/shared run test && npm --workspace=@neon-veil/game run test && npm --workspace=@neon-veil/web run test"
   },
   "engines": {
     "node": ">=20.0.0",

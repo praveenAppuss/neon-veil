@@ -31,6 +31,14 @@ export function setApiAuthToken(token: string | null): void {
   }
 }
 
+export function getApiAuthToken(): string | null {
+  const header = apiClient.defaults.headers.common.Authorization;
+  if (typeof header === 'string' && header.toLowerCase().startsWith('bearer ')) {
+    return header.slice(7).trim();
+  }
+  return null;
+}
+
 apiClient.interceptors.response.use(
   (response) => response,
   (error: AxiosError<ApiErrorResponse>) => {

@@ -39,6 +39,12 @@ export const API_PATHS_PROGRESSION = {
   selectWorld: '/progression/world/select',
 } as const;
 
+export const API_PATHS_MULTIPLAYER = {
+  status: '/multiplayer/status',
+  rooms: '/multiplayer/rooms',
+  ws: '/multiplayer/ws',
+} as const;
+
 export const BRIDGE_EVENT_NAMES = {
   ENGINE_READY: 'engine:ready',
   PRELOAD_PROGRESS: 'engine:preload_progress',
