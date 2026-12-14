@@ -13,6 +13,7 @@ import type { CombatVfxSystem } from './CombatVfxSystem';
 import type { ProjectileSystem } from './ProjectileSystem';
 
 const NEARBY_THREAT_RADIUS = 480;
+const NEARBY_THREAT_RADIUS_SQ = NEARBY_THREAT_RADIUS * NEARBY_THREAT_RADIUS;
 const LOS_CHECK_INTERVAL_MS = 120;
 
 /**
@@ -186,7 +187,9 @@ export class EnemyAISystem {
       if (nextState === 'search') {
         enemy.setAlertBadgeVisible(true, '?');
         const target = enemy.lastKnownPlayerPos;
-        if (!target || Phaser.Math.Distance.Between(ex, ey, target.x, target.y) <= 22) {
+        const dx = target ? target.x - ex : 0;
+        const dy = target ? target.y - ey : 0;
+        if (!target || dx * dx + dy * dy <= 484) {
           enemy.stop();
           const scanAngle = Math.sin(nowMs * 0.005) * 1.4;
           enemy.setFacingAngle(scanAngle);
@@ -269,13 +272,9 @@ export class EnemyAISystem {
       if (enemy.health.isDead()) {
         continue;
       }
-      const dist = Phaser.Math.Distance.Between(
-        playerX,
-        playerY,
-        enemy.container.x,
-        enemy.container.y,
-      );
-      if (dist <= NEARBY_THREAT_RADIUS) {
+      const dx = enemy.container.x - playerX;
+      const dy = enemy.container.y - playerY;
+      if (dx * dx + dy * dy <= NEARBY_THREAT_RADIUS_SQ) {
         nearbyCount += 1;
       }
     }
@@ -301,14 +300,10 @@ export class EnemyAISystem {
       return;
     }
     const target = enemy.waypoints[enemy.waypointIndex];
-    const dist = Phaser.Math.Distance.Between(
-      enemy.container.x,
-      enemy.container.y,
-      target.x,
-      target.y,
-    );
+    const dx = target.x - enemy.container.x;
+    const dy = target.y - enemy.container.y;
 
-    if (dist <= 12) {
+    if (dx * dx + dy * dy <= 144) {
       enemy.waypointIndex = (enemy.waypointIndex + 1) % enemy.waypoints.length;
       enemy.idleUntilMs = nowMs + 520;
       enemy.stop();
@@ -329,13 +324,9 @@ export class EnemyAISystem {
     nowMs: number,
   ): void {
     if (nowMs - enemy.lastStuckCheckMs >= 380) {
-      const moved = Phaser.Math.Distance.Between(
-        enemy.container.x,
-        enemy.container.y,
-        enemy.lastStuckX,
-        enemy.lastStuckY,
-      );
-      if (moved < 5) {
+      const mdx = enemy.container.x - enemy.lastStuckX;
+      const mdy = enemy.container.y - enemy.lastStuckY;
+      if (mdx * mdx + mdy * mdy < 25) {
         enemy.stuckUntilMs = nowMs + 560;
         enemy.stuckFlipSign = enemy.stuckFlipSign === 1 ? -1 : 1;
       }
