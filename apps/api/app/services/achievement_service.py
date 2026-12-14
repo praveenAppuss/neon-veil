@@ -159,11 +159,17 @@ ACHIEVEMENT_SPECS: tuple[AchievementSpec, ...] = (
 VALID_ACHIEVEMENT_CATEGORIES: frozenset[str] = frozenset(
     spec.category for spec in ACHIEVEMENT_SPECS
 )
+_SYNCED_ENGINE_IDS: set[int] = set()
 
 
 def sync_achievement_definitions(session: Session) -> None:
+    bind = session.get_bind()
+    bind_key = id(bind)
     repo = AchievementRepository(session)
     existing = repo.get_definitions_map()
+    if bind_key in _SYNCED_ENGINE_IDS and len(existing) == len(ACHIEVEMENT_SPECS):
+        return
+
     for spec in ACHIEVEMENT_SPECS:
         row = existing.get(spec.id)
         if row is None:
@@ -188,6 +194,7 @@ def sync_achievement_definitions(session: Session) -> None:
             row.xp_reward = spec.xp_reward
             row.condition_label = spec.condition_label
     session.flush()
+    _SYNCED_ENGINE_IDS.add(bind_key)
 
 
 def _compute_progress_metrics(record: PlayerProgression) -> dict[str, int]:

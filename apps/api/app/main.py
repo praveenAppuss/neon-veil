@@ -10,6 +10,7 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
 from app.core.rate_limit import SlidingWindowRateLimiter
+from app.db.session import dispose_cached_engines
 from app.services.multiplayer_service import MultiplayerHub
 
 
@@ -19,9 +20,11 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     logger = configure_logging(debug=settings.app_debug)
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI):
+    async def lifespan(app_instance: FastAPI):
         logger.info("Starting %s API (%s)", settings.app_name, settings.app_env)
         yield
+        await app_instance.state.multiplayer_hub.shutdown()
+        dispose_cached_engines()
         logger.info("Shutting down %s API", settings.app_name)
 
     app = FastAPI(

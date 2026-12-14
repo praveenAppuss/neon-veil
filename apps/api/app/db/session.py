@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from dataclasses import dataclass
+from functools import lru_cache
 import logging
 
 from fastapi import status
@@ -27,23 +28,54 @@ class DatabaseProbeResult:
 def build_engine(database_url: str) -> Engine:
     """Builds a SQLAlchemy 2 engine with safe pooling and PostgreSQL timeouts."""
     url = make_url(database_url)
+    backend = url.get_backend_name()
     connect_args: dict[str, object] = {}
-    if url.get_backend_name().startswith("postgresql"):
+    engine_kwargs: dict[str, object] = {"pool_pre_ping": True}
+
+    if backend.startswith("postgresql"):
         connect_args["connect_timeout"] = 2
+        engine_kwargs["pool_size"] = 5
+        engine_kwargs["max_overflow"] = 10
+        engine_kwargs["pool_recycle"] = 1800
 
     return create_engine(
         database_url,
-        pool_pre_ping=True,
         connect_args=connect_args,
+        **engine_kwargs,
     )
+
+
+_ENGINE_CACHE: dict[str, Engine] = {}
+
+
+def get_cached_engine(database_url: str) -> Engine:
+    """Returns a process-reused SQLAlchemy Engine per database URL to avoid per-request pools."""
+    engine = _ENGINE_CACHE.get(database_url)
+    if engine is None:
+        engine = build_engine(database_url)
+        _ENGINE_CACHE[database_url] = engine
+    return engine
+
+
+@lru_cache(maxsize=4)
+def _get_cached_sessionmaker(database_url: str) -> sessionmaker[Session]:
+    engine = get_cached_engine(database_url)
+    return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+
+
+def dispose_cached_engines() -> None:
+    """Disposes cached SQLAlchemy connection pools cleanly during server shutdown."""
+    _get_cached_sessionmaker.cache_clear()
+    for engine in _ENGINE_CACHE.values():
+        engine.dispose()
+    _ENGINE_CACHE.clear()
 
 
 def get_session_factory(settings: Settings | None = None) -> sessionmaker[Session] | None:
     cfg = settings or get_settings()
     if not cfg.database_url:
         return None
-    engine = build_engine(cfg.database_url)
-    return sessionmaker(bind=engine, autoflush=False, autocommit=False, expire_on_commit=False)
+    return _get_cached_sessionmaker(cfg.database_url)
 
 
 def get_db() -> Generator[Session, None, None]:
@@ -85,7 +117,7 @@ def probe_database_health(settings: Settings | None = None) -> DatabaseProbeResu
         )
 
     dialect = make_url(cfg.database_url).get_backend_name()
-    engine = build_engine(cfg.database_url)
+    engine = get_cached_engine(cfg.database_url)
     try:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
