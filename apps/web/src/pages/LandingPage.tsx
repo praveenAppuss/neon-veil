@@ -52,7 +52,7 @@ export function LandingPage() {
         </div>
 
         <div className="space-y-4">
-          <h1 className="nv-title-glow font-display text-5xl font-extrabold uppercase tracking-[0.18em] text-white sm:text-7xl md:text-8xl">
+          <h1 className="nv-title-glow font-display text-4xl font-extrabold uppercase tracking-[0.15em] text-white sm:text-6xl md:text-8xl">
             {GAME_IDENTITY.shortTitle}
           </h1>
           <div className="flex items-center gap-4">

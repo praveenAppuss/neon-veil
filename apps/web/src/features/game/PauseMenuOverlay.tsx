@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { Home, Play, Volume2, VolumeX } from 'lucide-react';
 import { GAME_IDENTITY } from '@neon-veil/shared';
 
@@ -19,6 +20,12 @@ export function PauseMenuOverlay({
   onResume,
   onMainMenu,
 }: PauseMenuOverlayProps) {
+  const resumeBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    resumeBtnRef.current?.focus();
+  }, []);
+
   return (
     <div
       role="dialog"
@@ -43,9 +50,10 @@ export function PauseMenuOverlay({
 
         <div className="mt-6 flex flex-col gap-3">
           <button
+            ref={resumeBtnRef}
             type="button"
             onClick={onResume}
-            className="inline-flex items-center justify-center gap-2.5 rounded border border-cyan-300/70 bg-gradient-to-r from-cyan-500/25 to-purple-500/20 px-5 py-3 font-display text-sm font-bold uppercase tracking-[0.2em] text-white shadow-neon-cyan transition-all hover:border-cyan-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
+            className="inline-flex min-h-[44px] items-center justify-center gap-2.5 rounded border border-cyan-300/70 bg-gradient-to-r from-cyan-500/25 to-purple-500/20 px-5 py-3 font-display text-sm font-bold uppercase tracking-[0.2em] text-white shadow-neon-cyan transition-all hover:border-cyan-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300"
           >
             <Play className="h-4 w-4 text-veil-cyan" />
             <span>Resume</span>

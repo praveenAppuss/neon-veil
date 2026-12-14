@@ -68,10 +68,10 @@ export function ProgressionPage() {
             <span>Main Menu</span>
           </Link>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/world"
-              className="inline-flex items-center gap-1.5 rounded border border-emerald-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-emerald-200 transition-colors hover:border-emerald-300"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-emerald-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-emerald-200 transition-colors hover:border-emerald-300"
             >
               <Globe className="h-3.5 w-3.5" />
               <span>World Map</span>
@@ -79,7 +79,7 @@ export function ProgressionPage() {
 
             <Link
               to="/arsenal"
-              className="inline-flex items-center gap-1.5 rounded border border-cyan-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-cyan-200 transition-colors hover:border-cyan-300"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-cyan-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-cyan-200 transition-colors hover:border-cyan-300"
             >
               <Crosshair className="h-3.5 w-3.5" />
               <span>Arsenal</span>

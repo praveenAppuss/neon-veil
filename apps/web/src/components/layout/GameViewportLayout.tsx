@@ -31,22 +31,35 @@ export function GameViewportLayout({ children, topSlot }: GameViewportLayoutProp
   }, [settings]);
 
   return (
-    <div className="relative flex min-h-screen flex-col overflow-x-hidden bg-veil-obsidian text-veil-text">
+    <div
+      data-reduced-motion={settings.reducedMotion ? 'true' : 'false'}
+      className="relative flex min-h-screen flex-col overflow-x-clip bg-veil-obsidian text-veil-text"
+    >
+      <a
+        href="#main-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded focus:border focus:border-cyan-300 focus:bg-veil-charcoal focus:px-3.5 focus:py-2 focus:font-mono focus:text-xs focus:uppercase focus:tracking-wider focus:text-cyan-200 focus:shadow-neon-cyan"
+      >
+        Skip to content
+      </a>
       {inRouter ? <RouterAudioSync /> : null}
       <CyberpunkBackdrop />
 
       <div className="relative z-10 flex min-h-screen flex-col">
         {topSlot ? (
-          <header className="mx-auto flex w-full max-w-7xl items-center justify-between px-5 pt-5 sm:px-8">
+          <header className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2.5 px-4 pt-4 sm:px-6 md:px-8">
             {topSlot}
           </header>
         ) : null}
 
-        <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-5 py-8 sm:px-8">
+        <main
+          id="main-content"
+          tabIndex={-1}
+          className="mx-auto flex w-full max-w-7xl flex-1 flex-col justify-center px-4 py-5 outline-none sm:px-6 sm:py-7 md:px-8"
+        >
           {children}
         </main>
 
-        <footer className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 border-t border-white/10 px-5 py-3.5 font-mono text-[11px] tracking-wider text-veil-muted sm:px-8">
+        <footer className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-2 border-t border-white/10 px-4 py-3.5 font-mono text-[11px] tracking-wider text-veil-muted sm:px-6 md:px-8">
           <span>
             {GAME_IDENTITY.title} <span className="text-slate-600">//</span> BUILD{' '}
             {GAME_IDENTITY.version}

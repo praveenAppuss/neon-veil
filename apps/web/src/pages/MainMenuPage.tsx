@@ -74,7 +74,7 @@ export function MainMenuPage() {
           <p className="font-mono text-xs uppercase tracking-[0.28em] text-veil-cyan">
             Neural Link Ready // Select Protocol
           </p>
-          <h1 className="nv-title-glow font-display text-4xl font-extrabold uppercase tracking-[0.18em] text-white sm:text-6xl">
+          <h1 className="nv-title-glow font-display text-3xl font-extrabold uppercase tracking-[0.16em] text-white sm:text-5xl lg:text-6xl">
             {GAME_IDENTITY.shortTitle}
           </h1>
           <p className="font-mono text-sm uppercase tracking-[0.34em] text-purple-300">
@@ -116,7 +116,7 @@ export function MainMenuPage() {
           </div>
         </div>
 
-        <nav aria-label="Main game menu" className="flex flex-col gap-3.5">
+        <nav aria-label="Main game menu" className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:flex lg:flex-col lg:gap-3.5">
           <MenuOptionButton
             indexLabel="01"
             label="NEW GAME"
