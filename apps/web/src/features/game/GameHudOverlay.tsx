@@ -308,7 +308,7 @@ export function GameHudOverlay({
                     className="inline-flex items-center gap-1 rounded border border-amber-400/60 bg-amber-950/70 px-1.5 py-0.5 text-amber-200"
                   >
                     <Zap className="h-2.5 w-2.5" />
-                    CORE EXPOSED (+35% DMG)
+                    CORE EXPOSED (+30% DMG)
                   </span>
                 ) : null}
               </div>

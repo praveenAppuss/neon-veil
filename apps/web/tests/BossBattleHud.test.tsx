@@ -113,7 +113,7 @@ describe('Stage 11 Boss Battle HUD, Boss Raids & Progression Integration', () =>
     expect(screen.getByTestId('boss-phase-badge')).toHaveTextContent(
       'PHASE 3/3 // SINGULARITY PROTOCOL',
     );
-    expect(screen.getByTestId('boss-vulnerable-badge')).toHaveTextContent('CORE EXPOSED (+35% DMG)');
+    expect(screen.getByTestId('boss-vulnerable-badge')).toHaveTextContent('CORE EXPOSED (+30% DMG)');
     expect(screen.queryByTestId('boss-telegraph-alert')).not.toBeInTheDocument();
   });
 
