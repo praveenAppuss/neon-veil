@@ -206,6 +206,7 @@ export const LEADERBOARD_CATEGORIES = [
   'missions_completed',
   'bosses_defeated',
   'achievements',
+  'competitive_rating',
   'multiplayer_victories',
 ] as const;
 export type LeaderboardCategoryId = (typeof LEADERBOARD_CATEGORIES)[number];
@@ -247,6 +248,12 @@ export const LEADERBOARD_CATEGORY_META: Record<LeaderboardCategoryId, Leaderboar
     id: 'achievements',
     label: 'Achievement Completion',
     metricLabel: 'Achievements',
+    available: true,
+  },
+  competitive_rating: {
+    id: 'competitive_rating',
+    label: 'Competitive Ranking',
+    metricLabel: 'Rating (MMR)',
     available: true,
   },
   multiplayer_victories: {

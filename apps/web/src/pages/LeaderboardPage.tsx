@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
+  Award,
   ChevronLeft,
   ChevronRight,
   Lock,
@@ -14,28 +15,37 @@ import {
   GAME_IDENTITY,
   LEADERBOARD_CATEGORIES,
   LEADERBOARD_CATEGORY_META,
+  RANKING_FORMULA_CONSTANTS,
+  RANK_TIER_IDS,
+  RANK_TIER_META,
   type LeaderboardCategoryId,
+  type RankTierId,
 } from '@neon-veil/shared';
 import { GameViewportLayout } from '../components/layout/GameViewportLayout';
 import {
   loadGlobalLeaderboard,
+  loadMyCompetitiveStanding,
   setLeaderboardPage,
   setSelectedLeaderboardCategory,
+  setSelectedRankTier,
 } from '../features/achievements/achievementsSlice';
 import { useAppDispatch, useAppSelector } from '../hooks/storeHooks';
 
 /**
  * Global Leaderboard screen (`/leaderboard`) backed exclusively by verified
- * FastAPI/SQLAlchemy server rankings.
+ * FastAPI/SQLAlchemy server rankings, including Stage 16 Competitive Seasons & Tiers.
  */
 export function LeaderboardPage() {
   const dispatch = useAppDispatch();
+  const authUser = useAppSelector((state) => state.progression.authUser);
   const {
     leaderboardData,
     leaderboardLoading,
     leaderboardError,
     selectedLeaderboardCategory,
+    selectedRankTier,
     leaderboardPage,
+    competitiveSummary,
   } = useAppSelector((state) => state.achievements);
 
   useEffect(() => {
@@ -44,9 +54,16 @@ export function LeaderboardPage() {
         category: selectedLeaderboardCategory,
         page: leaderboardPage,
         pageSize: 10,
+        tier: selectedLeaderboardCategory === 'competitive_rating' ? selectedRankTier : undefined,
       }),
     );
-  }, [dispatch, selectedLeaderboardCategory, leaderboardPage]);
+  }, [dispatch, selectedLeaderboardCategory, selectedRankTier, leaderboardPage]);
+
+  useEffect(() => {
+    if (authUser && selectedLeaderboardCategory === 'competitive_rating') {
+      void dispatch(loadMyCompetitiveStanding());
+    }
+  }, [dispatch, authUser, selectedLeaderboardCategory]);
 
   const handleCategoryChange = (category: LeaderboardCategoryId) => {
     dispatch(setSelectedLeaderboardCategory(category));
@@ -58,8 +75,12 @@ export function LeaderboardPage() {
         category: selectedLeaderboardCategory,
         page: leaderboardPage,
         pageSize: 10,
+        tier: selectedLeaderboardCategory === 'competitive_rating' ? selectedRankTier : undefined,
       }),
     );
+    if (authUser && selectedLeaderboardCategory === 'competitive_rating') {
+      void dispatch(loadMyCompetitiveStanding());
+    }
   };
 
   return (
@@ -129,6 +150,65 @@ export function LeaderboardPage() {
             );
           })}
         </section>
+
+        {/* Competitive Season & Tier Filters (when Competitive Ranking is active) */}
+        {selectedLeaderboardCategory === 'competitive_rating' ? (
+          <section
+            data-testid="lb-competitive-season-banner"
+            className="nv-chamfer-panel flex flex-col gap-3 border border-cyan-400/35 bg-veil-charcoal/85 p-4 backdrop-blur-md"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <Award className="h-5 w-5 text-amber-300" />
+                <div>
+                  <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-cyan-300">
+                    {leaderboardData?.season?.code ?? 'S1-SIGNAL-ZERO'} // ACTIVE SEASON
+                  </p>
+                  <p className="font-display text-base font-bold uppercase tracking-wider text-white">
+                    {leaderboardData?.season?.title ?? 'Season 1: Signal Zero'}
+                  </p>
+                </div>
+              </div>
+              <p className="font-mono text-[11px] text-veil-muted">
+                {RANKING_FORMULA_CONSTANTS.formulaSummary}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+              <button
+                type="button"
+                data-testid="lb-tier-filter-all"
+                onClick={() => dispatch(setSelectedRankTier('all'))}
+                className={`rounded border px-2.5 py-1 uppercase transition-colors ${
+                  selectedRankTier === 'all'
+                    ? 'border-cyan-300 bg-cyan-500/20 text-white'
+                    : 'border-white/15 bg-veil-surface/70 text-veil-muted hover:text-white'
+                }`}
+              >
+                All Tiers
+              </button>
+              {RANK_TIER_IDS.map((tierId: RankTierId) => {
+                const tMeta = RANK_TIER_META[tierId];
+                const active = selectedRankTier === tierId;
+                return (
+                  <button
+                    key={tierId}
+                    type="button"
+                    data-testid={`lb-tier-filter-${tierId}`}
+                    onClick={() => dispatch(setSelectedRankTier(tierId))}
+                    className={`rounded border px-2.5 py-1 uppercase transition-colors ${
+                      active
+                        ? tMeta.badgeClass
+                        : 'border-white/15 bg-veil-surface/70 text-veil-muted hover:text-white'
+                    }`}
+                  >
+                    {tMeta.label} ({tMeta.minRating}+)
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
         {/* Current Player Rank Highlight */}
         {leaderboardData?.currentPlayer ? (
@@ -213,8 +293,9 @@ export function LeaderboardPage() {
               data-testid="lb-empty-state"
               className="py-12 text-center font-mono text-xs text-veil-muted"
             >
-              No verified agent rankings recorded in the database yet. Register and complete
-              operations on the Progression screen to enter global standings.
+              {leaderboardData?.awaitingMatchIntegration
+                ? 'Awaiting verified server competitive match results for this season/tier filter.'
+                : 'No verified agent rankings recorded in the database yet. Register and complete operations on the Progression screen to enter global standings.'}
             </div>
           ) : (
             <>
@@ -224,8 +305,17 @@ export function LeaderboardPage() {
                     <tr className="border-b border-white/10 font-mono text-[10px] uppercase tracking-[0.2em] text-veil-muted">
                       <th className="py-3 pr-4">Rank</th>
                       <th className="py-3 pr-4">Operative</th>
-                      <th className="py-3 pr-4">Level</th>
-                      <th className="py-3 pr-4">Total XP</th>
+                      {selectedLeaderboardCategory === 'competitive_rating' ? (
+                        <>
+                          <th className="py-3 pr-4">Tier</th>
+                          <th className="py-3 pr-4">W / L</th>
+                        </>
+                      ) : (
+                        <>
+                          <th className="py-3 pr-4">Level</th>
+                          <th className="py-3 pr-4">Total XP</th>
+                        </>
+                      )}
                       <th className="py-3 pr-4">Bosses</th>
                       <th className="py-3 pr-4">Achievements</th>
                       <th className="py-3 text-right">{leaderboardData.metricLabel}</th>
@@ -260,8 +350,31 @@ export function LeaderboardPage() {
                             </span>
                           </div>
                         </td>
-                        <td className="py-3 pr-4 text-cyan-200">LVL {entry.level}</td>
-                        <td className="py-3 pr-4 text-purple-200">{entry.totalXp} XP</td>
+                        {selectedLeaderboardCategory === 'competitive_rating' ? (
+                          <>
+                            <td className="py-3 pr-4">
+                              {entry.rankTier ? (
+                                <span
+                                  className={`rounded border px-2 py-0.5 text-[10px] uppercase ${
+                                    RANK_TIER_META[entry.rankTier]?.badgeClass ?? ''
+                                  }`}
+                                >
+                                  {RANK_TIER_META[entry.rankTier]?.label ?? entry.rankTier}
+                                </span>
+                              ) : (
+                                '—'
+                              )}
+                            </td>
+                            <td className="py-3 pr-4 text-emerald-200">
+                              {entry.wins ?? 0}W / {entry.losses ?? 0}L
+                            </td>
+                          </>
+                        ) : (
+                          <>
+                            <td className="py-3 pr-4 text-cyan-200">LVL {entry.level}</td>
+                            <td className="py-3 pr-4 text-purple-200">{entry.totalXp} XP</td>
+                          </>
+                        )}
                         <td className="py-3 pr-4">{entry.bossesDefeated}</td>
                         <td className="py-3 pr-4">{entry.achievementsUnlocked}</td>
                         <td className="py-3 text-right font-bold text-amber-300">
@@ -308,6 +421,53 @@ export function LeaderboardPage() {
             </>
           )}
         </section>
+
+        {/* Personal Ranked Match Ledger (Signed-in Operative) */}
+        {selectedLeaderboardCategory === 'competitive_rating' && competitiveSummary ? (
+          <section
+            data-testid="lb-my-competitive-summary"
+            className="nv-chamfer-panel border border-purple-400/35 bg-veil-charcoal/85 p-5 backdrop-blur-md"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-3">
+              <div>
+                <p className="font-mono text-[10px] uppercase tracking-[0.22em] text-purple-300">
+                  Personal Competitive Ledger
+                </p>
+                <h2 className="font-display text-lg font-bold uppercase tracking-wider text-white">
+                  {RANK_TIER_META[competitiveSummary.tier]?.label ?? competitiveSummary.tier} //{' '}
+                  {competitiveSummary.rating} MMR
+                </h2>
+              </div>
+              <div className="font-mono text-xs text-cyan-200">
+                Record: {competitiveSummary.wins}W – {competitiveSummary.losses}L (Peak{' '}
+                {competitiveSummary.peakRating})
+              </div>
+            </div>
+
+            {competitiveSummary.recentMatches.length === 0 ? (
+              <p className="mt-3 font-mono text-xs text-veil-muted">
+                Complete verified cooperative matches to record seasonal rating history.
+              </p>
+            ) : (
+              <ul className="mt-3 space-y-2 font-mono text-xs">
+                {competitiveSummary.recentMatches.slice(0, 5).map((m) => (
+                  <li
+                    key={m.sessionId}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-white/10 bg-veil-surface/70 px-3 py-2"
+                  >
+                    <span className="text-white">
+                      {m.missionId} ({m.outcome.toUpperCase()})
+                    </span>
+                    <span className={m.ratingDelta >= 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                      {m.ratingBefore} → {m.ratingAfter} ({m.ratingDelta >= 0 ? '+' : ''}
+                      {m.ratingDelta} MMR)
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ) : null}
       </div>
     </GameViewportLayout>
   );

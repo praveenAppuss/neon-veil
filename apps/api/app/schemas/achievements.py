@@ -4,6 +4,8 @@ from pydantic import BaseModel
 
 from typing import Literal
 
+from app.schemas.ranking import CompetitiveSeasonSchema, RankTierLiteral
+
 
 AchievementCategoryLiteral = Literal[
     "combat",
@@ -29,6 +31,7 @@ LeaderboardCategoryLiteral = Literal[
     "missions_completed",
     "bosses_defeated",
     "achievements",
+    "competitive_rating",
     "multiplayer_victories",
 ]
 
@@ -83,6 +86,10 @@ class LeaderboardEntrySchema(BaseModel):
     multiplayerVictories: int
     metricValue: int
     isCurrentUser: bool
+    competitiveRating: int | None = None
+    rankTier: RankTierLiteral | None = None
+    wins: int | None = None
+    losses: int | None = None
 
 
 class LeaderboardResponseSchema(BaseModel):
@@ -97,3 +104,6 @@ class LeaderboardResponseSchema(BaseModel):
     totalPages: int
     entries: list[LeaderboardEntrySchema]
     currentPlayer: LeaderboardEntrySchema | None = None
+    season: CompetitiveSeasonSchema | None = None
+    activeTierFilter: RankTierLiteral | None = None
+    awaitingMatchIntegration: bool = False

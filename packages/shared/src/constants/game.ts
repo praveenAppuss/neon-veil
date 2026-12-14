@@ -54,6 +54,14 @@ export const API_PATHS_ACHIEVEMENTS = {
 
 export const API_PATHS_LEADERBOARD = {
   list: '/leaderboard',
+  competitiveMe: '/leaderboard/competitive/me',
+} as const;
+
+export const API_PATHS_ADMIN = {
+  securityOverview: '/admin/security/overview',
+  playerSecurity: (userId: number) => `/admin/security/players/${userId}`,
+  restrictPlayer: '/admin/moderation/restrict',
+  liftRestriction: '/admin/moderation/lift',
 } as const;
 
 export const BRIDGE_EVENT_NAMES = {

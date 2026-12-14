@@ -3,6 +3,8 @@ import type {
   AchievementRarity,
   LeaderboardCategoryId,
 } from '../constants/achievements';
+import type { RankTierId } from '../constants/ranking';
+import type { CompetitiveSeasonInfo } from './ranking';
 import { ACHIEVEMENT_CATALOG } from '../constants/achievements';
 import type { PlayerProgressionSnapshot } from './game';
 
@@ -52,6 +54,10 @@ export interface LeaderboardEntryItem {
   multiplayerVictories: number;
   metricValue: number;
   isCurrentUser: boolean;
+  competitiveRating?: number;
+  rankTier?: RankTierId;
+  wins?: number;
+  losses?: number;
 }
 
 export interface LeaderboardResponse {
@@ -66,6 +72,9 @@ export interface LeaderboardResponse {
   totalPages: number;
   entries: LeaderboardEntryItem[];
   currentPlayer: LeaderboardEntryItem | null;
+  season?: CompetitiveSeasonInfo | null;
+  activeTierFilter?: RankTierId | null;
+  awaitingMatchIntegration?: boolean;
 }
 
 /**

@@ -16,6 +16,7 @@ from app.services.anti_cheat_service import (
 )
 from app.services.level_math import compute_level_progress
 from app.services.multiplayer_service import MultiplayerHub
+from app.services.ranking_service import settle_verified_match_rating
 from app.services.weapon_inventory import evaluate_weapon_unlocks
 from app.services.world_progression import evaluate_world_unlocks, record_boss_defeat, record_mission_result
 
@@ -126,6 +127,16 @@ def claim_coop_session_reward(
     evaluate_player_achievements(session, record)
 
     saved = repo.save(record)
+    settle_verified_match_rating(
+        session,
+        session_id=session_id,
+        profile_key=profile_key,
+        mission_id=mission_id,
+        outcome="win",
+        damage_dealt=int(receipt.get("damageDealt", 0)),
+        eliminations=eliminations,
+        boss_contributed=bool(receipt.get("bossContributed", False)),
+    )
     return CoopClaimRewardResponseSchema(
         sessionId=session_id,
         claimed=True,
