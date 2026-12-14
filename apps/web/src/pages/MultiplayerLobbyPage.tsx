@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   AlertTriangle,
   ArrowLeft,
   CheckCircle2,
   Circle,
   Crown,
+  History,
   LogOut,
   Play,
   Plus,
@@ -29,9 +30,13 @@ import {
   type MultiplayerConnectionStatus,
 } from '@neon-veil/shared';
 import { GameViewportLayout } from '../components/layout/GameViewportLayout';
+import { CoopHudOverlay } from '../features/multiplayer/CoopHudOverlay';
 import {
   applyServerEvent,
+  claimCoopSessionReward,
+  clearCoopNotification,
   clearMultiplayerError,
+  loadCoopMatchHistory,
   setConnectionSnapshot,
 } from '../features/multiplayer/multiplayerSlice';
 import { useAppDispatch, useAppSelector } from '../hooks/storeHooks';
@@ -125,6 +130,108 @@ export function MultiplayerLobbyPage({
     // Subscribe cleanly once for this screen lifecycle and tear down socket on exit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [connectionManager, dispatch, autoConnect]);
+
+  useEffect(() => {
+    if (progression.authUser) {
+      void dispatch(loadCoopMatchHistory());
+    }
+  }, [dispatch, progression.authUser]);
+
+  const activeRoomId = mp.currentRoom?.roomId ?? mp.coopState?.roomId ?? null;
+
+  const handleSendPlayerSync = useCallback(
+    (payload: {
+      x: number;
+      y: number;
+      vx: number;
+      vy: number;
+      angleRad: number;
+      animState: 'idle' | 'moving';
+      hp?: number;
+      maxHp?: number;
+    }) => {
+      if (!activeRoomId) {
+        return;
+      }
+      connectionManager.send({
+        type: 'player_sync',
+        payload: {
+          roomId: activeRoomId,
+          ...payload,
+        },
+      });
+    },
+    [activeRoomId, connectionManager],
+  );
+
+  const handleSendAttack = useCallback(
+    (targetId: string, weaponId: string, rawDamage: number, isCritical: boolean) => {
+      if (!activeRoomId) {
+        return;
+      }
+      audioFeedback.triggerConfirm();
+      connectionManager.send({
+        type: 'coop_attack',
+        payload: {
+          roomId: activeRoomId,
+          targetId,
+          weaponId,
+          rawDamage,
+          isCritical,
+        },
+      });
+    },
+    [activeRoomId, connectionManager],
+  );
+
+  const handleSendObjectiveAction = useCallback(
+    (
+      actionType: 'collect_item' | 'activate_point' | 'reach_zone',
+      targetId: string,
+    ) => {
+      if (!activeRoomId) {
+        return;
+      }
+      audioFeedback.triggerConfirm();
+      connectionManager.send({
+        type: 'coop_objective_action',
+        payload: {
+          roomId: activeRoomId,
+          actionType,
+          targetId,
+        },
+      });
+    },
+    [activeRoomId, connectionManager],
+  );
+
+  const handleSendChat = useCallback(
+    (text: string) => {
+      if (!activeRoomId) {
+        return;
+      }
+      connectionManager.send({
+        type: 'team_chat',
+        payload: {
+          roomId: activeRoomId,
+          text,
+        },
+      });
+    },
+    [activeRoomId, connectionManager],
+  );
+
+  const handleClaimCoopRewards = useCallback(
+    (sessionId: string) => {
+      audioFeedback.triggerConfirm();
+      void dispatch(claimCoopSessionReward(sessionId)).then(() => {
+        if (progression.authUser) {
+          void dispatch(loadCoopMatchHistory());
+        }
+      });
+    },
+    [dispatch, progression.authUser],
+  );
 
   const isConnected = mp.connectionStatus === 'connected';
   const statusMeta = STATUS_BADGE[mp.connectionStatus];
@@ -399,15 +506,40 @@ export function MultiplayerLobbyPage({
                       Session Synchronized // ID {mp.activeSession.sessionId}
                     </p>
                     <p className="mt-1 text-[11px] text-emerald-100/85">
-                      Squad lobby transitioned to active session on{' '}
-                      {getWorldMissionMeta(mp.activeSession.room.missionId).title}. Real-time
-                      multiplayer combat synchronization will arrive in upcoming stages.
+                      Cooperative mission live on{' '}
+                      {getWorldMissionMeta(mp.activeSession.room.missionId).title}.
+                      Server-authoritative vitals, objectives, combat, and team comms are active.
                     </p>
                   </div>
                 ) : null}
 
-                {/* Player Slots Grid */}
-                <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                {mp.coopState ? (
+                  <CoopHudOverlay
+                    coopState={mp.coopState}
+                    localPlayerId={mp.localPlayer?.playerId ?? null}
+                    connectionStatus={mp.connectionStatus}
+                    coopCompletion={mp.coopCompletion}
+                    coopFailure={mp.coopFailure}
+                    coopNotification={mp.coopNotification}
+                    claimStatus={mp.claimStatus}
+                    claimResult={mp.claimResult}
+                    claimError={mp.claimError}
+                    isAuthenticated={Boolean(progression.authUser)}
+                    totalXp={progression.totalXp}
+                    skills={progression.skillLevels}
+                    equippedLoadout={progression.equippedLoadout}
+                    weaponUpgrades={progression.weaponUpgrades}
+                    onDismissNotification={() => dispatch(clearCoopNotification())}
+                    onSendPlayerSync={handleSendPlayerSync}
+                    onSendAttack={handleSendAttack}
+                    onSendObjectiveAction={handleSendObjectiveAction}
+                    onSendChat={handleSendChat}
+                    onClaimRewards={handleClaimCoopRewards}
+                    onLeaveSession={handleLeaveRoom}
+                  />
+                ) : (
+                  /* Player Slots Grid */
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
                   {Array.from({ length: mp.currentRoom.capacity }).map((_, slotIdx) => {
                     const occupant = mp.currentRoom?.players[slotIdx];
                     if (!occupant) {
@@ -467,7 +599,8 @@ export function MultiplayerLobbyPage({
                       </div>
                     );
                   })}
-                </div>
+                  </div>
+                )}
 
                 {/* Lobby Actions */}
                 <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
@@ -765,6 +898,42 @@ export function MultiplayerLobbyPage({
                 )}
               </div>
             </section>
+
+            {progression.authUser ? (
+              <section
+                data-testid="mp-match-history"
+                className="nv-chamfer-panel border border-purple-400/25 bg-veil-charcoal/85 p-5 backdrop-blur-md"
+              >
+                <div className="flex items-center gap-2 font-mono text-xs font-bold uppercase tracking-[0.2em] text-purple-300">
+                  <History className="h-4 w-4" />
+                  <span>Co-op Match History</span>
+                </div>
+                <div className="mt-3 space-y-2 font-mono text-xs">
+                  {mp.historyLoading ? (
+                    <p className="text-slate-400">Loading tactical log...</p>
+                  ) : mp.matchHistory.length === 0 ? (
+                    <p className="text-slate-400">No verified co-op clears recorded yet.</p>
+                  ) : (
+                    mp.matchHistory.slice(0, 5).map((entry) => (
+                      <div
+                        key={entry.sessionId}
+                        className="rounded border border-white/10 bg-veil-surface/70 px-3 py-2"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-slate-100">
+                          <span className="truncate font-bold">
+                            {getWorldMissionMeta(entry.missionId).title}
+                          </span>
+                          <span className="shrink-0 text-emerald-300">+{entry.xpEarned} XP</span>
+                        </div>
+                        <p className="mt-0.5 text-[10px] text-veil-muted">
+                          DMG {entry.damageDealt} • Kills {entry.eliminations} • +{entry.creditsEarned} Cr
+                        </p>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </section>
+            ) : null}
           </aside>
         </div>
       </div>

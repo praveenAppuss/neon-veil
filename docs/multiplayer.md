@@ -78,8 +78,34 @@ Navigate to `http://localhost:5173/multiplayer` (or click **MULTIPLAYER** from M
 
 ---
 
-## 5. Current Limitations (Stage 12 Scope)
+## 5. Stage 15 Cooperative Gameplay Architecture
 
-- **Lobby & Matchmaking Foundation Only:** Launching a session (`session_started`) synchronizes room state and transitions players to `in_match`, but real-time multiplayer combat entity/projectile state replication inside Phaser 3 is intentionally reserved for future stages.
-- **Single-Node In-Memory Hub:** `MultiplayerHub` tracks rooms and presence in process memory cleanly for single-instance/free-tier deployments; multi-worker horizontal scaling (e.g., Redis Pub/Sub) is not yet enabled.
-- **Achievements, Leaderboards & Competitive MMR:** Quick Match uses availability + sector/mission affinity + fill ratio; skill/MMR matchmaking and leaderboards are planned for future stages.
+Stage 15 upgrades the Stage 12 WebSocket lobby into a real-time server-authoritative cooperative gameplay experience across all layers:
+
+1. **Real-Time Player & Enemy Synchronization:**
+   - **Shared Contracts (`packages/shared`):** Added `CoopSessionSnapshot`, `CoopPlayerCombatState`, `CoopEnemyState`, `CoopObjectiveState`, `CoopChatMessage`, `CoopMissionCompletedPayload`, `CoopClaimRewardResponse`, and `CoopMatchHistoryEntry` plus `GAME_COOP_LOCAL_PLAYER_MOVE`, `GAME_COOP_ATTACK_ENEMY`, `UI_COOP_REMOTE_PLAYERS`, and `UI_COOP_ENEMY_STATE` bridge contracts.
+   - **Phaser 3 Remote Rendering (`packages/game`):** Added `RemotePlayerAvatar` (smooth position/rotation interpolation, procedural teammate chassis, stride animation, connection indicator, nameplate, health bar) and `CoopSyncController` (throttled `60ms` local movement emit in `ForgottenDistrictScene`).
+2. **Authoritative Backend Co-op Session (`apps/api`):**
+   - `CoopMatchSession` (`apps/api/app/services/coop_session.py`) validates sender identity (`player_sync` clamped to map bounds `0..2800` × `0..1800` and sender's own `playerId`), enforces per-weapon damage caps & `60ms` attack cadence (`ATTACK_RATE_LIMITED`) on `coop_attack`, deduplicates objective actions (`coop_objective_action`), HTML-escapes & rate-limits `team_chat` (`<=240` chars, `50`-message session history), detects squad wipes (`coop_mission_failed`), and issues per-player rewards (`individualRewards`).
+   - Verified server receipts (`POST /api/v1/multiplayer/sessions/claim-reward`) award XP, credits, eliminations, boss clears, `multiplayer_victories += 1`, and unlock the `team_player` achievement with strict `coop:{session_id}` idempotency, surfaced in `GET /api/v1/multiplayer/history`.
+3. **Frontend Cooperative HUD & Team Comms (`apps/web`):**
+   - `CoopHudOverlay.tsx` + `MultiplayerLobbyPage.tsx` + `multiplayerSlice.ts` provide live Teammate Cards, Wave Counter, Shared Objectives with interactive zone/relay/cache actions, Synchronized Enemy/Boss target engagement, optional synchronized Phaser tactical viewport toggle, HTML-safe Team Chat, Reconnection badge, and Team Victory / Defeat overlays.
+
+### Stage 15 WebSocket Events
+| Direction | Event Type | Purpose |
+| :--- | :--- | :--- |
+| Client → Server | `player_sync` | Throttled local position, velocity, facing angle, animState, and HP update. |
+| Client → Server | `coop_attack` | Weapon strike against shared enemy/boss ID (`server`-validated damage & cadence). |
+| Client → Server | `coop_objective_action` | Cooperative `collect_item`, `activate_point`, or `reach_zone` interaction. |
+| Client → Server | `team_chat` | Squad text message (`<=240` chars, spam-throttled, HTML-escaped). |
+| Server → Client | `coop_state_sync` | Full authoritative `CoopSessionSnapshot` sync. |
+| Server → Client | `player_state_updated` | Peer teammate movement/vital update broadcast. |
+| Server → Client | `coop_enemy_updated` | Updated shared enemy HP/defeat & attacker `damageDealt`/`kills`. |
+| Server → Client | `coop_objective_updated` | Shared objective progress & combat event notification. |
+| Server → Client | `coop_chat_message` | Escaped team chat broadcast with server timestamp. |
+| Server → Client | `coop_mission_completed` | Victory state & individual reward receipts. |
+| Server → Client | `coop_mission_failed` | Squad wipe state & failure reason. |
+
+### Remaining Boundaries
+- **Single-Node In-Memory Session Store:** `MultiplayerHub` and `CoopMatchSession` execute cleanly in FastAPI process memory for single-node/free-tier hosting; multi-worker Redis Pub/Sub synchronization and full automated boss-projectile simulation on the server are reserved for future scaling stages.
+- **Guest Co-op Play vs Verified Rewards:** Guest operatives can join co-op sessions, fight shared enemies, and chat in real time, while persistent XP/credit/achievement reward claims require an authenticated Operative JWT account.

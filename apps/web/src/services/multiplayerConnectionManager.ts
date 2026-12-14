@@ -4,6 +4,8 @@ import {
   MULTIPLAYER_MAX_RECONNECT_ATTEMPTS,
   computeReconnectBackoffMs,
   isValidMultiplayerServerEvent,
+  type CoopClaimRewardResponse,
+  type CoopMatchHistoryEntry,
   type MultiplayerClientEvent,
   type MultiplayerConnectionStatus,
   type MultiplayerRoomsListResponse,
@@ -61,6 +63,23 @@ export async function fetchMultiplayerStatus(): Promise<MultiplayerStatusRespons
 
 export async function fetchMultiplayerRooms(): Promise<MultiplayerRoomsListResponse> {
   const response = await apiClient.get<MultiplayerRoomsListResponse>(API_PATHS_MULTIPLAYER.rooms);
+  return response.data;
+}
+
+export async function claimCoopRewardOnBackend(
+  sessionId: string,
+): Promise<CoopClaimRewardResponse> {
+  const response = await apiClient.post<CoopClaimRewardResponse>(
+    API_PATHS_MULTIPLAYER.claimReward,
+    { session_id: sessionId },
+  );
+  return response.data;
+}
+
+export async function fetchCoopMatchHistory(): Promise<{ entries: CoopMatchHistoryEntry[] }> {
+  const response = await apiClient.get<{ entries: CoopMatchHistoryEntry[] }>(
+    API_PATHS_MULTIPLAYER.history,
+  );
   return response.data;
 }
 
