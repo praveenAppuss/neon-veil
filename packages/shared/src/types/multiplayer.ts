@@ -73,6 +73,11 @@ export interface MultiplayerStatusResponse {
   maxCapacity: number;
 }
 
+export interface MultiplayerRoomsListResponse {
+  rooms: MultiplayerRoomInfo[];
+  presence: MultiplayerPresenceSnapshot;
+}
+
 export type MultiplayerClientEvent =
   | { type: 'ping'; timestamp: number }
   | { type: 'list_rooms' }

@@ -9,6 +9,7 @@ import {
   RotateCcw,
   Sliders,
   Sparkles,
+  Users,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -173,19 +174,28 @@ export function MainMenuPage() {
 
           <MenuOptionButton
             indexLabel="06"
-            label="SETTINGS"
-            description="Adjust audio channels, display mode, and graphics quality."
-            icon={<Sliders className="h-4 w-4" />}
+            label="MULTIPLAYER"
+            description="Squad relay, matchmaking, and real-time lobby uplink."
+            icon={<Users className="h-4 w-4" />}
             accent="cyan"
-            onClick={() => navigate('/settings')}
+            onClick={() => navigate('/multiplayer')}
           />
 
           <MenuOptionButton
             indexLabel="07"
+            label="SETTINGS"
+            description="Adjust audio channels, display mode, and graphics quality."
+            icon={<Sliders className="h-4 w-4" />}
+            accent="violet"
+            onClick={() => navigate('/settings')}
+          />
+
+          <MenuOptionButton
+            indexLabel="08"
             label="CREDITS"
             description="View project attribution, developer credit, and stack."
             icon={<Award className="h-4 w-4" />}
-            accent="violet"
+            accent="cyan"
             onClick={() => navigate('/credits')}
           />
         </nav>
