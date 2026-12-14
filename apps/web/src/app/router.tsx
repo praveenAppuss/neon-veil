@@ -1,19 +1,60 @@
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
+import { LoadingState } from '../components/feedback/LoadingState';
 import { AppShell } from '../components/layout/AppShell';
-import { AchievementsPage } from '../pages/AchievementsPage';
-import { ArsenalPage } from '../pages/ArsenalPage';
-import { CreditsPage } from '../pages/CreditsPage';
-import { EngineShellPage } from '../pages/EngineShellPage';
-import { IntroPage } from '../pages/IntroPage';
 import { LandingPage } from '../pages/LandingPage';
-import { LeaderboardPage } from '../pages/LeaderboardPage';
 import { MainMenuPage } from '../pages/MainMenuPage';
-import { MultiplayerLobbyPage } from '../pages/MultiplayerLobbyPage';
-import { PlayPage } from '../pages/PlayPage';
-import { ProgressionPage } from '../pages/ProgressionPage';
-import { SettingsPage } from '../pages/SettingsPage';
-import { SystemDiagnosticsPage } from '../pages/SystemDiagnosticsPage';
-import { WorldMapPage } from '../pages/WorldMapPage';
+
+const AchievementsPage = lazy(() =>
+  import('../pages/AchievementsPage').then((m) => ({ default: m.AchievementsPage })),
+);
+const ArsenalPage = lazy(() =>
+  import('../pages/ArsenalPage').then((m) => ({ default: m.ArsenalPage })),
+);
+const CreditsPage = lazy(() =>
+  import('../pages/CreditsPage').then((m) => ({ default: m.CreditsPage })),
+);
+const EngineShellPage = lazy(() =>
+  import('../pages/EngineShellPage').then((m) => ({ default: m.EngineShellPage })),
+);
+const IntroPage = lazy(() =>
+  import('../pages/IntroPage').then((m) => ({ default: m.IntroPage })),
+);
+const LeaderboardPage = lazy(() =>
+  import('../pages/LeaderboardPage').then((m) => ({ default: m.LeaderboardPage })),
+);
+const MultiplayerLobbyPage = lazy(() =>
+  import('../pages/MultiplayerLobbyPage').then((m) => ({ default: m.MultiplayerLobbyPage })),
+);
+const PlayPage = lazy(() =>
+  import('../pages/PlayPage').then((m) => ({ default: m.PlayPage })),
+);
+const ProgressionPage = lazy(() =>
+  import('../pages/ProgressionPage').then((m) => ({ default: m.ProgressionPage })),
+);
+const SettingsPage = lazy(() =>
+  import('../pages/SettingsPage').then((m) => ({ default: m.SettingsPage })),
+);
+const SystemDiagnosticsPage = lazy(() =>
+  import('../pages/SystemDiagnosticsPage').then((m) => ({ default: m.SystemDiagnosticsPage })),
+);
+const WorldMapPage = lazy(() =>
+  import('../pages/WorldMapPage').then((m) => ({ default: m.WorldMapPage })),
+);
+
+function LazyRoute({ children }: { children: ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-veil-obsidian p-6">
+          <LoadingState label="Synchronizing neural interface module..." />
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
 
 function DiagnosticsShellLayout() {
   return (
@@ -34,53 +75,111 @@ export const router = createBrowserRouter([
   },
   {
     path: '/intro',
-    element: <IntroPage />,
+    element: (
+      <LazyRoute>
+        <IntroPage />
+      </LazyRoute>
+    ),
   },
   {
     path: '/play',
-    element: <PlayPage />,
+    element: (
+      <LazyRoute>
+        <PlayPage />
+      </LazyRoute>
+    ),
   },
   {
     path: '/arsenal',
-    element: <ArsenalPage />,
+    element: (
+      <LazyRoute>
+        <ArsenalPage />
+      </LazyRoute>
+    ),
   },
   {
     path: '/world',
-    element: <WorldMapPage />,
+    element: (
+      <LazyRoute>
+        <WorldMapPage />
+      </LazyRoute>
+    ),
   },
   {
     path: '/multiplayer',
-    element: <MultiplayerLobbyPage />,
+    element: (
+      <LazyRoute>
+        <MultiplayerLobbyPage />
+      </LazyRoute>
+    ),
   },
   {
     path: '/achievements',
-    element: <AchievementsPage />,
+    element: (
+      <LazyRoute>
+        <AchievementsPage />
+      </LazyRoute>
+    ),
   },
   {
     path: '/leaderboard',
-    element: <LeaderboardPage />,
+    element: (
+      <LazyRoute>
+        <LeaderboardPage />
+      </LazyRoute>
+    ),
   },
   {
     path: '/progression',
-    element: <ProgressionPage />,
+    element: (
+      <LazyRoute>
+        <ProgressionPage />
+      </LazyRoute>
+    ),
   },
   {
     path: '/settings',
-    element: <SettingsPage />,
+    element: (
+      <LazyRoute>
+        <SettingsPage />
+      </LazyRoute>
+    ),
   },
   {
     path: '/credits',
-    element: <CreditsPage />,
+    element: (
+      <LazyRoute>
+        <CreditsPage />
+      </LazyRoute>
+    ),
   },
   {
     path: '/engine',
     element: <DiagnosticsShellLayout />,
-    children: [{ index: true, element: <EngineShellPage /> }],
+    children: [
+      {
+        index: true,
+        element: (
+          <LazyRoute>
+            <EngineShellPage />
+          </LazyRoute>
+        ),
+      },
+    ],
   },
   {
     path: '/system',
     element: <DiagnosticsShellLayout />,
-    children: [{ index: true, element: <SystemDiagnosticsPage /> }],
+    children: [
+      {
+        index: true,
+        element: (
+          <LazyRoute>
+            <SystemDiagnosticsPage />
+          </LazyRoute>
+        ),
+      },
+    ],
   },
   {
     path: '*',

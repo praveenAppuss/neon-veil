@@ -50,49 +50,64 @@ export function AchievementsPage() {
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
+  const fallbackProgression = useMemo(
+    () => ({
+      totalXp: progression.totalXp,
+      level: progression.level,
+      currentLevelXp: progression.currentLevelXp,
+      xpForNextLevel: progression.xpForNextLevel,
+      upgradePoints: progression.upgradePoints,
+      skillLevels: progression.skillLevels,
+      attributes: progression.attributes,
+      completedMissionIds: progression.completedMissionIds,
+      currentMissionId: progression.currentMissionId,
+      missionsCompletedCount: progression.missionsCompletedCount,
+      totalEliminations: progression.totalEliminations,
+      weaponCredits: progression.weaponCredits,
+      ownedWeaponIds: progression.ownedWeaponIds,
+      equippedLoadout: progression.equippedLoadout,
+      weaponUpgrades: progression.weaponUpgrades,
+      weaponUnlockHistory: progression.weaponUnlockHistory,
+      unlockedEnvironmentIds: progression.unlockedEnvironmentIds,
+      unlockedMissionIds: progression.unlockedMissionIds,
+      currentEnvironmentId: progression.currentEnvironmentId,
+      missionResults: progression.missionResults,
+      defeatedBossIds: progression.defeatedBossIds,
+    }),
+    [
+      progression.totalXp,
+      progression.level,
+      progression.currentLevelXp,
+      progression.xpForNextLevel,
+      progression.upgradePoints,
+      progression.skillLevels,
+      progression.attributes,
+      progression.completedMissionIds,
+      progression.currentMissionId,
+      progression.missionsCompletedCount,
+      progression.totalEliminations,
+      progression.weaponCredits,
+      progression.ownedWeaponIds,
+      progression.equippedLoadout,
+      progression.weaponUpgrades,
+      progression.weaponUnlockHistory,
+      progression.unlockedEnvironmentIds,
+      progression.unlockedMissionIds,
+      progression.currentEnvironmentId,
+      progression.missionResults,
+      progression.defeatedBossIds,
+    ],
+  );
+
   useEffect(() => {
     void dispatch(
       loadPlayerAchievements({
         category: selectedCategory === 'all' ? undefined : selectedCategory,
-        fallbackProgression: {
-          totalXp: progression.totalXp,
-          level: progression.level,
-          currentLevelXp: progression.currentLevelXp,
-          xpForNextLevel: progression.xpForNextLevel,
-          upgradePoints: progression.upgradePoints,
-          skillLevels: progression.skillLevels,
-          attributes: progression.attributes,
-          completedMissionIds: progression.completedMissionIds,
-          currentMissionId: progression.currentMissionId,
-          missionsCompletedCount: progression.missionsCompletedCount,
-          totalEliminations: progression.totalEliminations,
-          weaponCredits: progression.weaponCredits,
-          ownedWeaponIds: progression.ownedWeaponIds,
-          equippedLoadout: progression.equippedLoadout,
-          weaponUpgrades: progression.weaponUpgrades,
-          weaponUnlockHistory: progression.weaponUnlockHistory,
-          unlockedEnvironmentIds: progression.unlockedEnvironmentIds,
-          unlockedMissionIds: progression.unlockedMissionIds,
-          currentEnvironmentId: progression.currentEnvironmentId,
-          missionResults: progression.missionResults,
-          defeatedBossIds: progression.defeatedBossIds,
-        },
+        fallbackProgression,
         isAuthenticated: Boolean(progression.authUser),
       }),
     );
-  }, [
-    dispatch,
-    selectedCategory,
-    progression.authUser,
-    progression.totalXp,
-    progression.level,
-    progression.missionsCompletedCount,
-    progression.totalEliminations,
-    progression.ownedWeaponIds,
-    progression.weaponUpgrades,
-    progression.unlockedEnvironmentIds,
-    progression.defeatedBossIds,
-  ]);
+  }, [dispatch, selectedCategory, fallbackProgression, progression.authUser]);
 
   const filteredAchievements = useMemo(() => {
     const items = achievementsData?.achievements ?? [];

@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { WEAPON_CATALOG, WEAPON_RARITY_META, type WeaponCategory, type WeaponId } from '@neon-veil/shared';
 
 interface WeaponSvgPreviewProps {
@@ -54,7 +55,7 @@ function getSilhouettePath(category: WeaponCategory): {
 /**
  * Original procedural cyberpunk schematic SVG preview tinted by weapon rarity and emitter hue.
  */
-export function WeaponSvgPreview({
+export const WeaponSvgPreview = memo(function WeaponSvgPreview({
   weaponId,
   locked = false,
   compact = false,
@@ -138,4 +139,4 @@ export function WeaponSvgPreview({
       )}
     </div>
   );
-}
+});
