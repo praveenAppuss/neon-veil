@@ -175,6 +175,8 @@ export function AdminSecurityPage() {
 
             {feedback ? (
               <div
+                role="status"
+                aria-live="polite"
                 data-testid="admin-moderation-feedback"
                 className="flex items-center gap-2 rounded border border-emerald-400/60 bg-emerald-950/55 px-4 py-3 font-mono text-xs text-emerald-100"
               >
@@ -336,11 +338,11 @@ export function AdminSecurityPage() {
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b border-white/10 text-[10px] uppercase text-veil-muted">
-                      <th className="py-2 pr-3">Event Type</th>
-                      <th className="py-2 pr-3">Profile</th>
-                      <th className="py-2 pr-3">Severity</th>
-                      <th className="py-2 pr-3">Points</th>
-                      <th className="py-2">Action</th>
+                      <th scope="col" className="py-2 pr-3">Event Type</th>
+                      <th scope="col" className="py-2 pr-3">Profile</th>
+                      <th scope="col" className="py-2 pr-3">Severity</th>
+                      <th scope="col" className="py-2 pr-3">Points</th>
+                      <th scope="col" className="py-2">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5">

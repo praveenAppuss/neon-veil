@@ -248,6 +248,8 @@ export function CoopHudOverlay({
       {/* Combat / Objective Notification */}
       {coopNotification ? (
         <div
+          role="status"
+          aria-live="polite"
           data-testid="coop-notification-banner"
           className="flex items-center justify-between gap-2 rounded border border-purple-400/55 bg-purple-950/55 px-4 py-2 font-mono text-xs text-purple-100"
         >
@@ -355,7 +357,14 @@ export function CoopHudOverlay({
                       DMG {player.damageDealt} • KILLS {player.kills}
                     </span>
                   </div>
-                  <div className="h-1.5 w-full overflow-hidden rounded bg-slate-800">
+                  <div
+                    role="progressbar"
+                    aria-label={`${player.displayName} health`}
+                    aria-valuenow={player.hp}
+                    aria-valuemin={0}
+                    aria-valuemax={player.maxHp}
+                    className="h-1.5 w-full overflow-hidden rounded bg-slate-800"
+                  >
                     <div
                       className={`h-full transition-all duration-200 ${
                         hpPct > 50 ? 'bg-emerald-400' : hpPct > 25 ? 'bg-amber-400' : 'bg-rose-500'
@@ -543,6 +552,9 @@ export function CoopHudOverlay({
         </div>
 
         <div
+          role="log"
+          aria-live="polite"
+          aria-label="Squad chat messages"
           data-testid="coop-chat-messages"
           className="mt-2.5 flex max-h-40 min-h-[76px] flex-col gap-1.5 overflow-y-auto rounded border border-white/10 bg-veil-obsidian/70 p-2.5"
         >
