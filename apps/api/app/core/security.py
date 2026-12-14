@@ -77,3 +77,13 @@ def get_bearer_token_claims(
             status_code=status.HTTP_401_UNAUTHORIZED,
         )
     return decode_token(credentials.credentials, settings=settings)
+
+
+def get_optional_bearer_token_claims(
+    credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any] | None:
+    """Validates Bearer JWT if supplied; returns None when anonymous."""
+    if credentials is None:
+        return None
+    return decode_token(credentials.credentials, settings=settings)

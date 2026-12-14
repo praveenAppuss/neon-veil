@@ -1,0 +1,37 @@
+from __future__ import annotations
+
+from typing import Any
+
+from fastapi import APIRouter, Depends, Query
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_db
+from app.core.rate_limit import enforce_rate_limit
+from app.core.security import get_optional_bearer_token_claims
+from app.schemas.achievements import LeaderboardResponseSchema
+from app.services.leaderboard_service import get_global_leaderboard
+
+router = APIRouter(prefix="/leaderboard", tags=["leaderboard"])
+
+
+@router.get(
+    "",
+    response_model=LeaderboardResponseSchema,
+    summary="Retrieve paginated global rankings for a leaderboard category",
+)
+def read_global_leaderboard(
+    category: str = Query(default="total_xp", max_length=32),
+    page: int = Query(default=1, ge=1, le=500),
+    page_size: int = Query(default=10, ge=1, le=50),
+    _: None = Depends(enforce_rate_limit),
+    claims: dict[str, Any] | None = Depends(get_optional_bearer_token_claims),
+    db: Session = Depends(get_db),
+) -> LeaderboardResponseSchema:
+    profile_key = str(claims["sub"]) if claims and claims.get("sub") else None
+    return get_global_leaderboard(
+        session=db,
+        category=category,
+        page=page,
+        page_size=page_size,
+        current_profile_key=profile_key,
+    )
