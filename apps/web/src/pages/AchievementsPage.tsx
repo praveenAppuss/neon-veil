@@ -213,6 +213,8 @@ export function AchievementsPage() {
         {/* Recent Notifications or Claim Feedback */}
         {recentNotifications.length > 0 || claimFeedback ? (
           <div
+            role="status"
+            aria-live="polite"
             data-testid="achievement-notifications-banner"
             className="flex flex-wrap items-center justify-between gap-3 rounded border border-purple-400/50 bg-purple-950/45 px-4 py-3 font-mono text-xs text-purple-100"
           >
@@ -283,6 +285,7 @@ export function AchievementsPage() {
           <div className="flex flex-wrap items-center gap-1.5 font-mono text-[11px]">
             <button
               type="button"
+              aria-pressed={selectedCategory === 'all'}
               onClick={() => dispatch(setSelectedCategory('all'))}
               className={`rounded border px-3 py-1.5 uppercase tracking-wider transition-colors ${
                 selectedCategory === 'all'
@@ -296,6 +299,7 @@ export function AchievementsPage() {
               <button
                 key={cat}
                 type="button"
+                aria-pressed={selectedCategory === cat}
                 data-testid={`achv-cat-${cat}`}
                 onClick={() => dispatch(setSelectedCategory(cat))}
                 className={`rounded border px-3 py-1.5 uppercase tracking-wider transition-colors ${
@@ -314,6 +318,7 @@ export function AchievementsPage() {
               <button
                 key={mode}
                 type="button"
+                aria-pressed={selectedStatusFilter === mode}
                 data-testid={`achv-status-${mode}`}
                 onClick={() => dispatch(setSelectedStatusFilter(mode))}
                 className={`rounded border px-2.5 py-1 uppercase ${
@@ -349,6 +354,7 @@ export function AchievementsPage() {
                   <button
                     key={item.id}
                     type="button"
+                    aria-pressed={isSelected}
                     data-testid={`achievement-card-${item.id}`}
                     onClick={() => setSelectedId(item.id)}
                     className={`flex flex-col justify-between rounded border p-4 text-left transition-all ${

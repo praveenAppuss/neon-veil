@@ -39,6 +39,7 @@ export function ProgressionPage() {
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [authValidationError, setAuthValidationError] = useState<string | null>(null);
 
   const xpRatio =
     progression.xpForNextLevel > 0
@@ -49,10 +50,24 @@ export function ProgressionPage() {
 
   const handleAuthSubmit = (event: FormEvent) => {
     event.preventDefault();
+    const cleanUser = username.trim();
+    if (cleanUser.length < 3) {
+      setAuthValidationError('Username must be at least 3 characters.');
+      return;
+    }
+    if (authMode === 'register' && (!email.includes('@') || email.trim().length < 5)) {
+      setAuthValidationError('Provide a valid email address for account registration.');
+      return;
+    }
+    if (password.length < 6) {
+      setAuthValidationError('Password must contain at least 6 characters.');
+      return;
+    }
+    setAuthValidationError(null);
     if (authMode === 'login') {
-      void dispatch(loginAndSyncProgression({ username, password }));
+      void dispatch(loginAndSyncProgression({ username: cleanUser, password }));
     } else {
-      void dispatch(registerAndSyncProgression({ username, email, password }));
+      void dispatch(registerAndSyncProgression({ username: cleanUser, email: email.trim(), password }));
     }
   };
 
@@ -68,10 +83,10 @@ export function ProgressionPage() {
             <span>Main Menu</span>
           </Link>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/world"
-              className="inline-flex items-center gap-1.5 rounded border border-emerald-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-emerald-200 transition-colors hover:border-emerald-300"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-emerald-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-emerald-200 transition-colors hover:border-emerald-300"
             >
               <Globe className="h-3.5 w-3.5" />
               <span>World Map</span>
@@ -79,7 +94,7 @@ export function ProgressionPage() {
 
             <Link
               to="/arsenal"
-              className="inline-flex items-center gap-1.5 rounded border border-cyan-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-cyan-200 transition-colors hover:border-cyan-300"
+              className="inline-flex min-h-[38px] items-center gap-1.5 rounded border border-cyan-400/35 bg-veil-charcoal/75 px-3 py-1.5 font-mono text-[11px] uppercase tracking-wider text-cyan-200 transition-colors hover:border-cyan-300"
             >
               <Crosshair className="h-3.5 w-3.5" />
               <span>Arsenal</span>
@@ -301,32 +316,47 @@ export function ProgressionPage() {
                 </p>
               </div>
 
-              <form onSubmit={handleAuthSubmit} className="flex flex-wrap items-center gap-2.5">
+              <form onSubmit={handleAuthSubmit} noValidate className="flex flex-wrap items-center gap-2.5">
                 <input
                   type="text"
                   required
+                  aria-label="Username"
+                  aria-invalid={Boolean(authValidationError && username.trim().length < 3)}
                   placeholder="Username"
                   value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="min-w-[130px] flex-1 rounded border border-white/15 bg-veil-obsidian/80 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                  onChange={(e) => {
+                    setUsername(e.target.value);
+                    setAuthValidationError(null);
+                  }}
+                  className="min-h-[38px] min-w-[130px] flex-1 rounded border border-white/15 bg-veil-obsidian/80 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none"
                 />
                 {authMode === 'register' ? (
                   <input
                     type="email"
                     required
+                    aria-label="Email"
+                    aria-invalid={Boolean(authValidationError && !email.includes('@'))}
                     placeholder="Email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="min-w-[150px] flex-1 rounded border border-white/15 bg-veil-obsidian/80 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      setAuthValidationError(null);
+                    }}
+                    className="min-h-[38px] min-w-[150px] flex-1 rounded border border-white/15 bg-veil-obsidian/80 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none"
                   />
                 ) : null}
                 <input
                   type="password"
                   required
+                  aria-label="Password"
+                  aria-invalid={Boolean(authValidationError && password.length < 6)}
                   placeholder="Password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="min-w-[130px] flex-1 rounded border border-white/15 bg-veil-obsidian/80 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-500 focus:border-cyan-400 focus:outline-none"
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setAuthValidationError(null);
+                  }}
+                  className="min-h-[38px] min-w-[130px] flex-1 rounded border border-white/15 bg-veil-obsidian/80 px-3 py-2 font-mono text-xs text-white placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none"
                 />
                 <NeonButton
                   type="submit"
@@ -338,15 +368,22 @@ export function ProgressionPage() {
                 </NeonButton>
                 <button
                   type="button"
-                  onClick={() => setAuthMode(authMode === 'login' ? 'register' : 'login')}
+                  onClick={() => {
+                    setAuthMode(authMode === 'login' ? 'register' : 'login');
+                    setAuthValidationError(null);
+                  }}
                   className="font-mono text-[11px] text-cyan-300 underline-offset-2 hover:underline"
                 >
                   {authMode === 'login' ? 'Create Account' : 'Use Sign In'}
                 </button>
               </form>
-              {progression.authError ? (
-                <p className="font-mono text-xs text-rose-300 lg:col-span-2">
-                  {progression.authError}
+              {authValidationError || progression.authError ? (
+                <p
+                  role="alert"
+                  data-testid="progression-auth-error"
+                  className="font-mono text-xs text-rose-300 lg:col-span-2"
+                >
+                  {authValidationError ?? progression.authError}
                 </p>
               ) : null}
             </div>

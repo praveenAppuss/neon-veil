@@ -1,9 +1,10 @@
-import type { ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
 
-interface GlassPanelProps {
+interface GlassPanelProps extends HTMLAttributes<HTMLElement> {
   children: ReactNode;
   className?: string;
   accent?: 'cyan' | 'violet' | 'crimson' | 'none';
+  chamfer?: boolean;
 }
 
 const ACCENT_RING: Record<NonNullable<GlassPanelProps['accent']>, string> = {
@@ -13,10 +14,17 @@ const ACCENT_RING: Record<NonNullable<GlassPanelProps['accent']>, string> = {
   none: 'border-veil-border',
 };
 
-export function GlassPanel({ children, className = '', accent = 'none' }: GlassPanelProps) {
+export function GlassPanel({
+  children,
+  className = '',
+  accent = 'none',
+  chamfer = false,
+  ...rest
+}: GlassPanelProps) {
   return (
     <section
-      className={`rounded-lg border bg-veil-charcoal/85 backdrop-blur-md ${ACCENT_RING[accent]} ${className}`}
+      className={`${chamfer ? 'nv-chamfer-panel' : 'rounded-lg'} border bg-veil-charcoal/85 backdrop-blur-md ${ACCENT_RING[accent]} ${className}`}
+      {...rest}
     >
       {children}
     </section>

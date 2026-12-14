@@ -136,6 +136,7 @@ export function LeaderboardPage() {
               <button
                 key={catId}
                 type="button"
+                aria-pressed={active}
                 data-testid={`lb-category-${catId}`}
                 onClick={() => handleCategoryChange(catId)}
                 className={`inline-flex items-center gap-1.5 rounded border px-3.5 py-2 font-mono text-xs uppercase tracking-wider transition-all ${
@@ -257,6 +258,8 @@ export function LeaderboardPage() {
         <section className="nv-chamfer-panel border border-cyan-400/30 bg-veil-charcoal/90 p-5 backdrop-blur-md">
           {leaderboardLoading ? (
             <div
+              role="status"
+              aria-live="polite"
               data-testid="lb-loading"
               className="py-12 text-center font-mono text-xs uppercase tracking-wider text-cyan-200"
             >
@@ -290,6 +293,7 @@ export function LeaderboardPage() {
             </div>
           ) : !leaderboardData || leaderboardData.entries.length === 0 ? (
             <div
+              role="status"
               data-testid="lb-empty-state"
               className="py-12 text-center font-mono text-xs text-veil-muted"
             >
@@ -303,22 +307,22 @@ export function LeaderboardPage() {
                 <table data-testid="lb-rankings-list" className="w-full border-collapse text-left">
                   <thead>
                     <tr className="border-b border-white/10 font-mono text-[10px] uppercase tracking-[0.2em] text-veil-muted">
-                      <th className="py-3 pr-4">Rank</th>
-                      <th className="py-3 pr-4">Operative</th>
+                      <th scope="col" className="py-3 pr-4">Rank</th>
+                      <th scope="col" className="py-3 pr-4">Operative</th>
                       {selectedLeaderboardCategory === 'competitive_rating' ? (
                         <>
-                          <th className="py-3 pr-4">Tier</th>
-                          <th className="py-3 pr-4">W / L</th>
+                          <th scope="col" className="py-3 pr-4">Tier</th>
+                          <th scope="col" className="py-3 pr-4">W / L</th>
                         </>
                       ) : (
                         <>
-                          <th className="py-3 pr-4">Level</th>
-                          <th className="py-3 pr-4">Total XP</th>
+                          <th scope="col" className="py-3 pr-4">Level</th>
+                          <th scope="col" className="py-3 pr-4">Total XP</th>
                         </>
                       )}
-                      <th className="py-3 pr-4">Bosses</th>
-                      <th className="py-3 pr-4">Achievements</th>
-                      <th className="py-3 text-right">{leaderboardData.metricLabel}</th>
+                      <th scope="col" className="py-3 pr-4">Bosses</th>
+                      <th scope="col" className="py-3 pr-4">Achievements</th>
+                      <th scope="col" className="py-3 text-right">{leaderboardData.metricLabel}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/5 font-mono text-xs">

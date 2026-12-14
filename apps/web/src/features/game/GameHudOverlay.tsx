@@ -80,11 +80,11 @@ export function GameHudOverlay({
   const weaponRarity = WEAPON_RARITY_META[weapon.rarity ?? weaponMeta.rarity];
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-4 sm:p-5">
+    <div className="pointer-events-none absolute inset-0 z-20 flex flex-col justify-between p-2.5 sm:p-5">
       {/* Top Row: Integrity + Mission Objectives | Notification | Wave + Threats + Pause */}
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-wrap items-start justify-between gap-2.5 sm:gap-4">
         {/* Left Column: District, Health, XP & Active Objectives */}
-        <div className="flex max-w-xs flex-col gap-2.5 sm:max-w-sm">
+        <div className="flex w-full max-w-[16.5rem] flex-col gap-2 sm:max-w-sm sm:gap-2.5">
           <div
             className={`nv-chamfer-panel border bg-veil-charcoal/85 px-4 py-3 backdrop-blur-md transition-colors ${
               health.isInvulnerable || lowHealth ? 'border-rose-500/60' : 'border-cyan-400/30'
@@ -134,7 +134,14 @@ export function GameHudOverlay({
                   {health.hp} / {health.maxHp}
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-800/95">
+              <div
+                role="progressbar"
+                aria-label="Player Integrity"
+                aria-valuenow={health.hp}
+                aria-valuemin={0}
+                aria-valuemax={health.maxHp}
+                className="h-2 w-full overflow-hidden rounded-full bg-slate-800/95"
+              >
                 <div
                   data-testid="hud-health-bar"
                   className={`h-full rounded-full transition-all duration-150 ${
@@ -188,6 +195,8 @@ export function GameHudOverlay({
         <div className="flex flex-col items-center gap-2">
           {levelUpEvent ? (
             <div
+              role="status"
+              aria-live="polite"
               data-testid="hud-level-up-banner"
               className="nv-skill-unlock rounded border border-purple-300/75 bg-purple-950/85 px-5 py-2 text-center font-mono shadow-neon-violet backdrop-blur-md"
             >
@@ -204,6 +213,8 @@ export function GameHudOverlay({
           {mission?.latestNotification ? (
             <div
               key={mission.latestNotification.id}
+              role="status"
+              aria-live="polite"
               data-testid="hud-mission-notification"
               className={`nv-screen-enter hidden rounded border px-4 py-2 text-center font-mono backdrop-blur-md md:block ${
                 NOTIF_TONE_CLASSES[mission.latestNotification.tone]
@@ -218,6 +229,8 @@ export function GameHudOverlay({
 
           {environmentEvent && environmentEvent.kind !== 'environment_loaded' ? (
             <div
+              role="status"
+              aria-live="polite"
               data-testid="hud-environment-event"
               className={`rounded border px-3.5 py-1.5 text-center font-mono text-[11px] backdrop-blur-md ${
                 environmentEvent.kind === 'hazard_damage'
@@ -264,7 +277,14 @@ export function GameHudOverlay({
                 </span>
               </div>
 
-              <div className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-900/95 ring-1 ring-white/10">
+              <div
+                role="progressbar"
+                aria-label={`Boss Health ${combatHud.boss.name}`}
+                aria-valuenow={combatHud.boss.hp}
+                aria-valuemin={0}
+                aria-valuemax={combatHud.boss.maxHp}
+                className="mt-1.5 h-2.5 w-full overflow-hidden rounded-full bg-slate-900/95 ring-1 ring-white/10"
+              >
                 <div
                   data-testid="boss-hp-bar"
                   className={`h-full rounded-full transition-all duration-150 ${
@@ -392,8 +412,8 @@ export function GameHudOverlay({
       </div>
 
       {/* Bottom Row: Controls + Weapon/Ammo + Brand */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3 rounded border border-white/10 bg-veil-charcoal/80 px-3.5 py-2 font-mono text-[11px] text-slate-300 backdrop-blur-md">
+      <div className="flex flex-wrap items-end justify-between gap-2.5 sm:gap-3">
+        <div className="hidden flex-wrap items-center gap-3 rounded border border-white/10 bg-veil-charcoal/80 px-3.5 py-2 font-mono text-[11px] text-slate-300 backdrop-blur-md md:flex">
           <span>
             <kbd className="rounded border border-cyan-400/35 bg-slate-900 px-1.5 py-0.5 text-[10px] text-cyan-200">
               WASD
