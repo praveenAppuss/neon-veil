@@ -118,6 +118,7 @@ Health check & tests:
 ## Documentation Index
 
 - [System Architecture](./docs/architecture.md)
+- [Multiplayer Architecture & WebSocket Contracts](./docs/multiplayer.md)
 - [Game Design Document](./docs/game-design.md)
 - [Progressive Roadmap & Commit Strategy](./docs/roadmap.md)
 - [Git Workflow & Branching Policy](./docs/git-workflow.md)

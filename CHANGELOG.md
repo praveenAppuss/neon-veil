@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 12 — Multiplayer Foundation
+- Added shared multiplayer event contracts, room/presence/session types, capacity bounds (`2–4`), exponential backoff helpers, and runtime envelope validators in `@neon-veil/shared` (`constants/multiplayer.ts`, `types/multiplayer.ts`, `API_PATHS_MULTIPLAYER`).
+- Built FastAPI WebSocket multiplayer hub (`apps/api/app/services/multiplayer_service.py`, `apps/api/app/api/v1/endpoints/multiplayer.py`, `apps/api/app/schemas/multiplayer.py`) with optional JWT authentication, live player presence tracking, unique room lifecycle (`create_room`, `join_room`, `leave_room`, `set_ready`, `start_session`), duplicate membership & full/closed room guards, Quick Match matchmaking, host migration, and disconnect cleanup.
+- Built reusable frontend `MultiplayerConnectionManager` (`apps/web/src/services/multiplayerConnectionManager.ts`) featuring duplicate-socket protection, ping/pong heartbeats, exponential backoff reconnection, and deterministic teardown, paired with Redux `multiplayerSlice` and `/multiplayer` cyberpunk Lobby & Matchmaking screen (`MultiplayerLobbyPage.tsx`, `MainMenuPage` entry).
+- Added comprehensive Stage 12 automated tests (`packages/shared/tests/multiplayerContracts.test.ts`, `apps/api/tests/test_multiplayer.py`, `apps/web/tests/MultiplayerLobby.test.tsx`) and full protocol/deployment documentation (`docs/multiplayer.md`).
+
 ### Stage 11 — Boss Battles, Advanced Enemy AI & Combat Intelligence
 - Upgraded enemy AI in `@neon-veil/game` (`lineOfSight.ts`, `EnemyAISystem.ts`) to a reusable 9-state behavioral machine (`idle`, `patrol`, `detection`, `chase`, `attack`, `retreat`, `search`, `take_damage`, `death`) with anti-stuck obstacle flank steering, LOS-broken search memory, and stun/recovery windows.
 - Expanded enemy archetypes (`enemies.ts`, `EnemyUnit.ts`) with distinct **Cyber Soldier**, **Assassin**, **Heavy Guard**, **Ranged Hunter**, and **Elite Commander** units alongside backward-compatible Security Drones and Heavy Units, complete with procedural visual chassis and alert telemetry (`!` / `?`).
