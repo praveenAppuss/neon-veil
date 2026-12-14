@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 17 — Final UI/UX, Accessibility & Device Optimization
+- Refined the NEON VEIL cyberpunk design system (`tokens.css`, `globals.css`, `index.html`) with unified `:focus-visible` rings, touch-target tokens, `overflow-x: clip` horizontal overflow protection, and full parity between the in-app `reducedMotion` setting (`data-reduced-motion="true"`) and OS `prefers-reduced-motion`.
+- Consolidated reusable UI primitives by expanding `NeonButton` (`sm`/`md`/`lg` sizing), `GlassPanel`, and `GameViewportLayout` (Skip-to-Content link, `#main-content` landmark, wrapping responsive `topSlot`) and adding `EmptyState`, `CyberModal` (`role="dialog"`, Escape close, auto-focus), and `PageHeader`.
+- Polished responsive mobile/tablet/desktop layouts and accessibility across `LandingPage`, `MainMenuPage`, `GameHudOverlay` (`role="progressbar"` HP/Boss bars, `aria-live="polite"` combat alerts, compact mobile HUD), `PauseMenuOverlay` (auto-focus on Resume), `ProgressionPage` (inline accessible auth validation with `aria-invalid` & `role="alert"`), `AchievementsPage`, `LeaderboardPage`, `CoopHudOverlay`, and `AdminSecurityPage`.
+- Added automated responsive/accessibility tests (`apps/web/tests/UiAccessibilityResponsive.test.tsx`) and comprehensive UI/device guidelines (`docs/ui-design-system.md`).
+
 ### Stage 16 — Anti-Cheat, Security Hardening & Competitive Ranking
 - Strengthened server-authoritative gameplay validation in `apps/api/app/services/coop_session.py` and `progression_service.py` (movement delta & teleportation rejection, dead-player warp/self-heal rejection, strict weapon catalog & anomaly strike caps, solo mission XP/kill/boss validation, and server-side match audit persistence).
 - Built modular `AntiCheatService` (`apps/api/app/services/anti_cheat_service.py`) with persistent `SecurityEvent`, `ModerationActionLog`, and `MatchAuditRecord` tables (Alembic migration `20261214_0007`), configurable suspicion point weights, 15-minute graduated temporary cooldowns without single-event permanent bans, WebSocket flood disconnects (`4408`), and HTTP security headers (`main.py`).
