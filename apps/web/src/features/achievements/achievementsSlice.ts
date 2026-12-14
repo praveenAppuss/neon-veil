@@ -7,11 +7,14 @@ import {
   type LeaderboardResponse,
   type PlayerAchievementItem,
   type PlayerAchievementsResponse,
+  type PlayerCompetitiveSummary,
   type PlayerProgressionSnapshot,
+  type RankTierId,
 } from '@neon-veil/shared';
 import {
   claimAchievementRewardsOnBackend,
   fetchGlobalLeaderboardFromBackend,
+  fetchMyCompetitiveStandingFromBackend,
   fetchPlayerAchievementsFromBackend,
 } from '../../services/achievementService';
 import { applyBackendXpSnapshot } from '../progression/progressionSlice';
@@ -30,7 +33,9 @@ export interface AchievementsState {
   leaderboardLoading: boolean;
   leaderboardError: string | null;
   selectedLeaderboardCategory: LeaderboardCategoryId;
+  selectedRankTier: RankTierId | 'all';
   leaderboardPage: number;
+  competitiveSummary: PlayerCompetitiveSummary | null;
 }
 
 const initialState: AchievementsState = {
@@ -47,7 +52,9 @@ const initialState: AchievementsState = {
   leaderboardLoading: false,
   leaderboardError: null,
   selectedLeaderboardCategory: 'total_xp',
+  selectedRankTier: 'all',
   leaderboardPage: 1,
+  competitiveSummary: null,
 };
 
 export const loadPlayerAchievements = createAsyncThunk<
@@ -101,14 +108,31 @@ export const claimUnlockedAchievementRewards = createAsyncThunk<
 
 export const loadGlobalLeaderboard = createAsyncThunk<
   LeaderboardResponse,
-  { category: LeaderboardCategoryId; page: number; pageSize?: number },
+  { category: LeaderboardCategoryId; page: number; pageSize?: number; tier?: RankTierId | 'all' },
   { rejectValue: string }
->('achievements/loadGlobalLeaderboard', async ({ category, page, pageSize = 10 }, { rejectWithValue }) => {
+>(
+  'achievements/loadGlobalLeaderboard',
+  async ({ category, page, pageSize = 10, tier }, { rejectWithValue }) => {
+    try {
+      return await fetchGlobalLeaderboardFromBackend({ category, page, pageSize, tier });
+    } catch (error) {
+      return rejectWithValue(
+        error instanceof Error ? error.message : 'Unable to load global leaderboard rankings.',
+      );
+    }
+  },
+);
+
+export const loadMyCompetitiveStanding = createAsyncThunk<
+  PlayerCompetitiveSummary,
+  void,
+  { rejectValue: string }
+>('achievements/loadMyCompetitiveStanding', async (_, { rejectWithValue }) => {
   try {
-    return await fetchGlobalLeaderboardFromBackend({ category, page, pageSize });
+    return await fetchMyCompetitiveStandingFromBackend();
   } catch (error) {
     return rejectWithValue(
-      error instanceof Error ? error.message : 'Unable to load global leaderboard rankings.',
+      error instanceof Error ? error.message : 'Unable to load competitive profile.',
     );
   }
 });
@@ -125,6 +149,13 @@ export const achievementsSlice = createSlice({
     },
     setSelectedLeaderboardCategory(state, action: PayloadAction<LeaderboardCategoryId>) {
       state.selectedLeaderboardCategory = action.payload;
+      state.leaderboardPage = 1;
+      if (action.payload !== 'competitive_rating') {
+        state.selectedRankTier = 'all';
+      }
+    },
+    setSelectedRankTier(state, action: PayloadAction<RankTierId | 'all'>) {
+      state.selectedRankTier = action.payload;
       state.leaderboardPage = 1;
     },
     setLeaderboardPage(state, action: PayloadAction<number>) {
@@ -194,6 +225,9 @@ export const achievementsSlice = createSlice({
       .addCase(loadGlobalLeaderboard.rejected, (state, action) => {
         state.leaderboardLoading = false;
         state.leaderboardError = action.payload ?? 'Unable to fetch global rankings.';
+      })
+      .addCase(loadMyCompetitiveStanding.fulfilled, (state, action) => {
+        state.competitiveSummary = action.payload;
       });
   },
 });
@@ -202,6 +236,7 @@ export const {
   setSelectedCategory,
   setSelectedStatusFilter,
   setSelectedLeaderboardCategory,
+  setSelectedRankTier,
   setLeaderboardPage,
   pushAchievementNotifications,
   dismissAchievementNotifications,

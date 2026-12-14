@@ -219,6 +219,9 @@ export interface AuthUserSummary {
   id: number;
   username: string;
   email: string;
+  role?: 'player' | 'admin';
+  is_restricted?: boolean;
+  restricted_until?: string | null;
 }
 
 export interface GameSettings {

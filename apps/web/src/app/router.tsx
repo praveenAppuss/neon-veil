@@ -8,6 +8,9 @@ import { MainMenuPage } from '../pages/MainMenuPage';
 const AchievementsPage = lazy(() =>
   import('../pages/AchievementsPage').then((m) => ({ default: m.AchievementsPage })),
 );
+const AdminSecurityPage = lazy(() =>
+  import('../pages/AdminSecurityPage').then((m) => ({ default: m.AdminSecurityPage })),
+);
 const ArsenalPage = lazy(() =>
   import('../pages/ArsenalPage').then((m) => ({ default: m.ArsenalPage })),
 );
@@ -118,6 +121,14 @@ export const router = createBrowserRouter([
     element: (
       <LazyRoute>
         <AchievementsPage />
+      </LazyRoute>
+    ),
+  },
+  {
+    path: '/admin/security',
+    element: (
+      <LazyRoute>
+        <AdminSecurityPage />
       </LazyRoute>
     ),
   },

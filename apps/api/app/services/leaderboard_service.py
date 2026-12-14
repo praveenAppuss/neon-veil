@@ -9,11 +9,18 @@ from sqlalchemy.orm import Session
 
 from app.core.exceptions import AppError
 from app.models.progression import PlayerProgression
+from app.models.ranking import PlayerCompetitiveProfile
 from app.models.user import User
 from app.schemas.achievements import (
     LeaderboardCategoryLiteral,
     LeaderboardEntrySchema,
     LeaderboardResponseSchema,
+)
+from app.schemas.ranking import RankTierLiteral
+from app.services.ranking_service import (
+    compute_rank_tier,
+    ensure_active_season,
+    to_season_schema,
 )
 
 
@@ -55,6 +62,12 @@ LEADERBOARD_CATEGORIES: dict[str, LeaderboardCategorySpec] = {
         id="achievements",
         label="Achievement Completion",
         metric_label="Achievements",
+        available=True,
+    ),
+    "competitive_rating": LeaderboardCategorySpec(
+        id="competitive_rating",
+        label="Competitive Ranking",
+        metric_label="Rating (MMR)",
         available=True,
     ),
     "multiplayer_victories": LeaderboardCategorySpec(
@@ -144,6 +157,158 @@ def _to_entry_schema(
     )
 
 
+def _get_competitive_leaderboard(
+    session: Session,
+    *,
+    spec: LeaderboardCategorySpec,
+    page: int,
+    page_size: int,
+    current_profile_key: str | None,
+    tier_filter: str | None,
+) -> LeaderboardResponseSchema:
+    valid_tiers: tuple[RankTierLiteral, ...] = (
+        "bronze",
+        "silver",
+        "gold",
+        "platinum",
+        "cyber_diamond",
+        "apex_signal",
+    )
+    resolved_tier: RankTierLiteral | None = None
+    if tier_filter:
+        if tier_filter not in valid_tiers:
+            raise AppError(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                code="INVALID_RANK_TIER",
+                message=f"Unknown competitive tier '{tier_filter}'.",
+            )
+        resolved_tier = tier_filter  # type: ignore[assignment]
+
+    season = ensure_active_season(session)
+    prog_join = PlayerProgression.profile_key == ("user:" + cast(User.id, String))
+
+    base_filters = [
+        User.is_active.is_(True),
+        PlayerCompetitiveProfile.season_id == season.id,
+        PlayerCompetitiveProfile.matches_played > 0,
+    ]
+    if resolved_tier is not None:
+        base_filters.append(PlayerCompetitiveProfile.tier == resolved_tier)
+
+    total_stmt = (
+        select(func.count(User.id))
+        .select_from(User)
+        .join(PlayerCompetitiveProfile, PlayerCompetitiveProfile.user_id == User.id)
+        .where(*base_filters)
+    )
+    total_players = int(session.execute(total_stmt).scalar_one() or 0)
+    total_pages = max(1, math.ceil(total_players / page_size)) if total_players > 0 else 1
+
+    rows_stmt = (
+        select(User, PlayerProgression, PlayerCompetitiveProfile)
+        .join(PlayerProgression, prog_join)
+        .join(PlayerCompetitiveProfile, PlayerCompetitiveProfile.user_id == User.id)
+        .where(*base_filters)
+        .order_by(
+            desc(PlayerCompetitiveProfile.rating),
+            desc(PlayerCompetitiveProfile.wins),
+            asc(User.id),
+        )
+        .offset((page - 1) * page_size)
+        .limit(page_size)
+    )
+    rows = session.execute(rows_stmt).all()
+
+    def _comp_ahead(rating: int, wins: int) -> int:
+        ahead_stmt = (
+            select(func.count(User.id))
+            .select_from(User)
+            .join(PlayerCompetitiveProfile, PlayerCompetitiveProfile.user_id == User.id)
+            .where(
+                *base_filters,
+                or_(
+                    PlayerCompetitiveProfile.rating > rating,
+                    and_(
+                        PlayerCompetitiveProfile.rating == rating,
+                        PlayerCompetitiveProfile.wins > wins,
+                    ),
+                ),
+            )
+        )
+        return int(session.execute(ahead_stmt).scalar_one() or 0)
+
+    def _to_comp_entry(
+        user: User,
+        prog: PlayerProgression,
+        comp: PlayerCompetitiveProfile,
+        rank: int,
+    ) -> LeaderboardEntrySchema:
+        return LeaderboardEntrySchema(
+            rank=rank,
+            username=user.username,
+            avatarLabel=_avatar_label(user.username),
+            level=int(prog.level or 1),
+            totalXp=int(prog.total_xp or 0),
+            missionsCompleted=int(prog.missions_completed_count or 0),
+            bossesDefeated=int(prog.bosses_defeated_count or 0),
+            achievementsUnlocked=int(prog.unlocked_achievement_count or 0),
+            multiplayerVictories=int(prog.multiplayer_victories or 0),
+            metricValue=int(comp.rating),
+            isCurrentUser=bool(current_profile_key and prog.profile_key == current_profile_key),
+            competitiveRating=int(comp.rating),
+            rankTier=compute_rank_tier(int(comp.rating)),
+            wins=int(comp.wins),
+            losses=int(comp.losses),
+        )
+
+    entries: list[LeaderboardEntrySchema] = []
+    if rows:
+        first_comp = rows[0][2]
+        prev_rank = 1 + _comp_ahead(int(first_comp.rating), int(first_comp.wins))
+        prev_tuple = (int(first_comp.rating), int(first_comp.wins))
+        for idx, (user, prog, comp) in enumerate(rows):
+            cur_tuple = (int(comp.rating), int(comp.wins))
+            if idx == 0:
+                rank = prev_rank
+            elif cur_tuple == prev_tuple:
+                rank = prev_rank
+            else:
+                rank = (page - 1) * page_size + idx + 1
+                prev_rank = rank
+                prev_tuple = cur_tuple
+            entries.append(_to_comp_entry(user, prog, comp, rank))
+
+    current_player: LeaderboardEntrySchema | None = None
+    if current_profile_key:
+        self_row = session.execute(
+            select(User, PlayerProgression, PlayerCompetitiveProfile)
+            .join(PlayerProgression, prog_join)
+            .join(PlayerCompetitiveProfile, PlayerCompetitiveProfile.user_id == User.id)
+            .where(*base_filters, PlayerProgression.profile_key == current_profile_key)
+        ).first()
+        if self_row is not None:
+            s_user, s_prog, s_comp = self_row
+            s_rank = 1 + _comp_ahead(int(s_comp.rating), int(s_comp.wins))
+            current_player = _to_comp_entry(s_user, s_prog, s_comp, s_rank)
+
+    return LeaderboardResponseSchema(
+        category=spec.id,
+        categoryLabel=spec.label,
+        metricLabel=spec.metric_label,
+        available=True,
+        unavailableReason=None,
+        page=page,
+        pageSize=page_size,
+        totalPlayers=total_players,
+        totalPages=total_pages,
+        entries=entries,
+        currentPlayer=current_player,
+        season=to_season_schema(season),
+        activeTierFilter=resolved_tier,
+        awaitingMatchIntegration=(total_players == 0),
+    )
+
+
 def get_global_leaderboard(
     session: Session,
     *,
@@ -151,6 +316,7 @@ def get_global_leaderboard(
     page: int = 1,
     page_size: int = 10,
     current_profile_key: str | None = None,
+    tier_filter: str | None = None,
 ) -> LeaderboardResponseSchema:
     spec = LEADERBOARD_CATEGORIES.get(category)
     if spec is None:
@@ -158,6 +324,16 @@ def get_global_leaderboard(
             status_code=status.HTTP_400_BAD_REQUEST,
             code="INVALID_LEADERBOARD_CATEGORY",
             message=f"Unknown leaderboard category '{category}'.",
+        )
+
+    if category == "competitive_rating":
+        return _get_competitive_leaderboard(
+            session,
+            spec=spec,
+            page=page,
+            page_size=page_size,
+            current_profile_key=current_profile_key,
+            tier_filter=tier_filter,
         )
 
     if not spec.available:

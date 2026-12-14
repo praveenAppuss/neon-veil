@@ -12,6 +12,8 @@ from app.core.config import Settings, get_settings
 from app.core.exceptions import AppError
 from app.core.rate_limit import enforce_rate_limit
 from app.core.security import decode_token
+from app.db.session import get_session_factory
+from app.models.user import User
 from app.schemas.multiplayer import (
     CoopClaimRewardRequestSchema,
     CoopClaimRewardResponseSchema,
@@ -19,8 +21,13 @@ from app.schemas.multiplayer import (
     MultiplayerRoomsListResponse,
     MultiplayerStatusResponse,
 )
+from app.services.anti_cheat_service import (
+    is_user_temporarily_restricted,
+    parse_user_id_from_profile_key,
+    record_security_event,
+)
 from app.services.coop_rewards import claim_coop_session_reward
-from app.services.multiplayer_service import MultiplayerHub
+from app.services.multiplayer_service import MultiplayerError, MultiplayerHub
 
 logger = logging.getLogger("neon_veil.multiplayer.ws")
 
@@ -143,6 +150,36 @@ async def multiplayer_websocket_endpoint(
         await websocket.close(code=1011, reason="Authentication configuration unavailable")
         return
 
+    # If a database session is active for this app, block disabled or restricted accounts.
+    user_id = parse_user_id_from_profile_key(player_id)
+    if user_id is not None:
+        db_override = websocket.app.dependency_overrides.get(get_db)
+        db_session: Session | None = None
+        db_gen = None
+        try:
+            if db_override is not None:
+                db_gen = db_override()
+                db_session = next(db_gen)
+            elif settings.database_url:
+                db_session = get_session_factory(settings)()
+            if db_session is not None:
+                user_obj = db_session.get(User, user_id)
+                if user_obj is not None:
+                    restricted, _ = is_user_temporarily_restricted(user_obj)
+                    if not user_obj.is_active or restricted:
+                        await websocket.close(
+                            code=4403,
+                            reason="Account is disabled or temporarily restricted",
+                        )
+                        return
+        except AppError:
+            pass
+        finally:
+            if db_gen is not None:
+                db_gen.close()
+            elif db_session is not None:
+                db_session.close()
+
     hub = get_hub_from_websocket(websocket)
     await websocket.accept()
     await hub.register_connection(
@@ -160,6 +197,33 @@ async def multiplayer_websocket_endpoint(
                 await hub.handle_raw_event(player_id, None)
                 continue
             await hub.handle_raw_event(player_id, data)
+    except MultiplayerError as exc:
+        if exc.code == "SUSPICIOUS_WEBSOCKET_FLOOD" and user_id is not None:
+            db_override = websocket.app.dependency_overrides.get(get_db)
+            db_session = None
+            db_gen = None
+            try:
+                if db_override is not None:
+                    db_gen = db_override()
+                    db_session = next(db_gen)
+                elif settings.database_url:
+                    db_session = get_session_factory(settings)()
+                if db_session is not None:
+                    record_security_event(
+                        db_session,
+                        profile_key=player_id,
+                        event_type="SUSPICIOUS_WEBSOCKET_FLOOD",
+                        details={"reason": exc.message},
+                        action_taken="disconnected",
+                    )
+            except AppError:
+                pass
+            finally:
+                if db_gen is not None:
+                    db_gen.close()
+                elif db_session is not None:
+                    db_session.close()
+        await websocket.close(code=4408, reason=exc.code)
     except WebSocketDisconnect:
         logger.debug("Player %s disconnected cleanly.", player_id)
     finally:

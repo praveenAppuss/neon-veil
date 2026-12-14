@@ -8,6 +8,7 @@ import {
   Globe,
   Play,
   RotateCcw,
+  ShieldAlert,
   Sliders,
   Sparkles,
   Trophy,
@@ -218,6 +219,17 @@ export function MainMenuPage() {
             accent="cyan"
             onClick={() => navigate('/credits')}
           />
+
+          {progression.authUser?.role === 'admin' ? (
+            <MenuOptionButton
+              indexLabel="SEC"
+              label="SECURITY MODERATION"
+              description="Restricted anti-cheat telemetry and moderation command."
+              icon={<ShieldAlert className="h-4 w-4" />}
+              accent="violet"
+              onClick={() => navigate('/admin/security')}
+            />
+          ) : null}
         </nav>
       </div>
     </GameViewportLayout>

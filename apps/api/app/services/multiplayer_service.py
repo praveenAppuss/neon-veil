@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -107,7 +108,9 @@ class MultiplayerHub:
         self._rooms: dict[str, MultiplayerRoom] = {}
         self._sessions: dict[str, CoopMatchSession] = {}
         self._completed_receipts: dict[str, dict[str, dict[str, Any]]] = {}
+        self._session_audits: dict[str, dict[str, Any]] = {}
         self._match_history: dict[str, list[dict[str, Any]]] = {}
+        self._ws_violation_times: dict[str, list[float]] = {}
 
     def get_completed_receipt(
         self,
@@ -116,6 +119,18 @@ class MultiplayerHub:
         player_id: str,
     ) -> dict[str, Any] | None:
         return self._completed_receipts.get(session_id, {}).get(player_id)
+
+    def get_session_audit(self, session_id: str) -> dict[str, Any] | None:
+        return self._session_audits.get(session_id)
+
+    def _record_ws_violation(self, player_id: str) -> bool:
+        """Tracks malformed/invalid WS events in a 15s window; returns True on flood."""
+        now = time.monotonic()
+        cutoff = now - 15.0
+        history = [t for t in self._ws_violation_times.get(player_id, []) if t > cutoff]
+        history.append(now)
+        self._ws_violation_times[player_id] = history
+        return len(history) >= 10
 
     def get_match_history(self, player_id: str) -> list[dict[str, Any]]:
         return list(self._match_history.get(player_id, []))
@@ -203,6 +218,7 @@ class MultiplayerHub:
 
     async def unregister_connection(self, player_id: str) -> None:
         player = self._connections.pop(player_id, None)
+        self._ws_violation_times.pop(player_id, None)
         if player is None:
             return
 
@@ -214,12 +230,25 @@ class MultiplayerHub:
 
     async def handle_raw_event(self, player_id: str, data: Any) -> None:
         if not isinstance(data, dict):
-            await self._send_error(player_id, "INVALID_EVENT", "Event payload must be an object.")
+            flooded = self._record_ws_violation(player_id)
+            code = "SUSPICIOUS_WEBSOCKET_FLOOD" if flooded else "INVALID_EVENT"
+            msg = (
+                "Too many invalid WebSocket frames detected."
+                if flooded
+                else "Event payload must be an object."
+            )
+            await self._send_error(player_id, code, msg)
+            if flooded:
+                raise MultiplayerError("SUSPICIOUS_WEBSOCKET_FLOOD", msg)
             return
 
         event_type = data.get("type")
         if not isinstance(event_type, str):
-            await self._send_error(player_id, "INVALID_EVENT", "Event type is required.")
+            flooded = self._record_ws_violation(player_id)
+            code = "SUSPICIOUS_WEBSOCKET_FLOOD" if flooded else "INVALID_EVENT"
+            await self._send_error(player_id, code, "Event type is required.")
+            if flooded:
+                raise MultiplayerError("SUSPICIOUS_WEBSOCKET_FLOOD", "Malformed WS flood.")
             return
 
         try:
@@ -320,6 +349,25 @@ class MultiplayerHub:
             raise MultiplayerError("UNSUPPORTED_EVENT", f"Unsupported event type '{event_type}'.")
         except MultiplayerError as exc:
             await self._send_error(player_id, exc.code, exc.message)
+            if exc.code in {
+                "INVALID_PAYLOAD",
+                "UNSUPPORTED_EVENT",
+                "INVALID_WEAPON_USAGE",
+                "INVALID_TELEPORTATION",
+                "IMPOSSIBLE_MOVEMENT_SPEED",
+                "INVALID_HEALTH_STATE",
+                "ABNORMAL_DAMAGE_REJECTED",
+            }:
+                if self._record_ws_violation(player_id):
+                    await self._send_error(
+                        player_id,
+                        "SUSPICIOUS_WEBSOCKET_FLOOD",
+                        "Repeated invalid WebSocket messages detected; closing uplink.",
+                    )
+                    raise MultiplayerError(
+                        "SUSPICIOUS_WEBSOCKET_FLOOD",
+                        "Repeated suspicious WebSocket messages.",
+                    ) from exc
 
     async def create_room(
         self,
@@ -656,7 +704,18 @@ class MultiplayerHub:
         try:
             updated_player, failure_reason = coop.update_player_state(player_id, payload)
         except (ValueError, KeyError, TypeError) as exc:
-            raise MultiplayerError("INVALID_PLAYER_SYNC", str(exc)) from exc
+            err_code = str(exc)
+            known_codes = {
+                "INVALID_TELEPORTATION",
+                "IMPOSSIBLE_MOVEMENT_SPEED",
+                "INVALID_HEALTH_STATE",
+                "PLAYER_DOWNED",
+                "INVALID_MOVEMENT_VECTOR",
+            }
+            raise MultiplayerError(
+                err_code if err_code in known_codes else "INVALID_PLAYER_SYNC",
+                err_code,
+            ) from exc
 
         await self._broadcast_to_room(
             coop.room_id,
@@ -820,6 +879,18 @@ class MultiplayerHub:
                 del history_list[25:]
 
         self._completed_receipts[coop.session_id] = receipt_map
+        self._session_audits[coop.session_id] = {
+            "sessionId": coop.session_id,
+            "roomId": coop.room_id,
+            "missionId": coop.mission_id,
+            "environmentId": coop.environment_id,
+            "status": coop.status,
+            "totalTeamEliminations": completion_payload["totalTeamEliminations"],
+            "bossDefeatedId": completion_payload["bossDefeatedId"],
+            "flagsCount": coop.flags_count,
+            "securityFlags": list(coop.security_flags),
+            "participantSummary": completion_payload["individualRewards"],
+        }
         room = self._rooms.get(coop.room_id)
         if room is not None:
             room.session_state = "ended"
