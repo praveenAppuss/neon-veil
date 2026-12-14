@@ -12,6 +12,12 @@
     background-color: var(--nv-bg-obsidian);
     color: var(--nv-text-primary);
     font-family: var(--nv-font-sans);
+    overflow-x: clip;
+  }
+
+  :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    outline: 2px solid var(--nv-accent-cyan);
+    outline-offset: 2px;
   }
 }
 
@@ -148,6 +154,17 @@
     animation: none !important;
     transition: none !important;
   }
+}
+
+[data-reduced-motion='true'] .nv-rain-streak,
+[data-reduced-motion='true'] .nv-beacon-pulse,
+[data-reduced-motion='true'] .nv-fog-drift,
+[data-reduced-motion='true'] .nv-screen-enter,
+[data-reduced-motion='true'] .nv-skill-unlock,
+[data-reduced-motion='true'] .animate-spin,
+[data-reduced-motion='true'] .animate-pulse {
+  animation: none !important;
+  transition: none !important;
 }
 
 html.nv-reduced-motion .nv-rain-streak,
