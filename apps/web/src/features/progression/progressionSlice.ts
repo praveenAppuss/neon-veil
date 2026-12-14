@@ -706,6 +706,18 @@ export const progressionSlice = createSlice({
       state.currentEnvironmentId = getWorldMissionMeta(action.payload).environmentId;
       saveProgressionLocally(toSnapshot(state));
     },
+    applyBackendXpSnapshot(state, action: PayloadAction<{ totalXp: number }>) {
+      const previousLevel = state.level;
+      state.totalXp = Math.max(state.totalXp, action.payload.totalXp);
+      const lvl = computeLevelProgress(state.totalXp);
+      state.level = lvl.level;
+      state.currentLevelXp = lvl.currentLevelXp;
+      state.xpForNextLevel = lvl.xpForNextLevel;
+      if (lvl.level > previousLevel) {
+        state.upgradePoints += lvl.level - previousLevel;
+      }
+      saveProgressionLocally(toSnapshot(state));
+    },
     clearUpgradeFeedback(state) {
       state.upgradeError = null;
       state.lastUpgradedSkillId = null;
@@ -901,6 +913,7 @@ export const progressionSlice = createSlice({
 export const {
   recordMissionCompletionLocal,
   setActiveMissionId,
+  applyBackendXpSnapshot,
   clearUpgradeFeedback,
   clearWeaponFeedback,
   logoutAccount,

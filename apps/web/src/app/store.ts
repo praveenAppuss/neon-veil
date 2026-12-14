@@ -1,4 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit';
+import achievementsReducer from '../features/achievements/achievementsSlice';
 import gameShellReducer from '../features/game/gameShellSlice';
 import multiplayerReducer from '../features/multiplayer/multiplayerSlice';
 import progressionReducer from '../features/progression/progressionSlice';
@@ -13,6 +14,7 @@ export function createAppStore() {
       settings: settingsReducer,
       progression: progressionReducer,
       multiplayer: multiplayerReducer,
+      achievements: achievementsReducer,
     },
   });
 }

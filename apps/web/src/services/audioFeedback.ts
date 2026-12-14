@@ -25,7 +25,9 @@ class AudioFeedbackService {
       pathname.startsWith('/world') ||
       pathname.startsWith('/arsenal') ||
       pathname.startsWith('/progression') ||
-      pathname.startsWith('/multiplayer')
+      pathname.startsWith('/multiplayer') ||
+      pathname.startsWith('/achievements') ||
+      pathname.startsWith('/leaderboard')
     ) {
       trackId = 'mission_select';
     } else if (pathname.startsWith('/play')) {

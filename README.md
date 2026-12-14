@@ -119,6 +119,7 @@ Health check & tests:
 
 - [System Architecture](./docs/architecture.md)
 - [Multiplayer Architecture & WebSocket Contracts](./docs/multiplayer.md)
+- [Achievements & Global Leaderboard](./docs/achievements-leaderboard.md)
 - [Game Design Document](./docs/game-design.md)
 - [Progressive Roadmap & Commit Strategy](./docs/roadmap.md)
 - [Git Workflow & Branching Policy](./docs/git-workflow.md)
