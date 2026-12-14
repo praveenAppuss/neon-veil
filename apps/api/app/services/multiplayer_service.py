@@ -602,14 +602,26 @@ class MultiplayerHub:
             {"type": "error", "payload": {"code": code, "message": message}},
         )
 
-    async def _safe_send(self, player_id: str, envelope: dict[str, Any]) -> None:
+    async def shutdown(self) -> None:
+        """Closes remaining WebSocket clients and clears rooms cleanly during shutdown."""
+        for pid, conn in list(self._connections.items()):
+            try:
+                await conn.websocket.close(code=1001, reason="Server shutting down")
+            except Exception:
+                logger.debug("Ignoring socket close failure on shutdown for %s.", pid)
+        self._connections.clear()
+        self._rooms.clear()
+
+    async def _safe_send(self, player_id: str, envelope: dict[str, Any]) -> bool:
         conn = self._connections.get(player_id)
         if conn is None:
-            return
+            return False
         try:
             await conn.websocket.send_json(envelope)
+            return True
         except Exception:
             logger.debug("WebSocket send failed for %s; connection closing.", player_id)
+            return False
 
     async def _broadcast_to_room(
         self,
@@ -628,8 +640,10 @@ class MultiplayerHub:
 
     async def _broadcast_rooms_list(self) -> None:
         payload = {"type": "rooms_list", "payload": {"rooms": self.list_rooms()}}
-        for pid in list(self._connections.keys()):
-            await self._safe_send(pid, payload)
+        # Broadcast full room directory selectively to connected lobby browsers.
+        for pid, conn in list(self._connections.items()):
+            if conn.room_id is None:
+                await self._safe_send(pid, payload)
 
     async def _broadcast_presence(self, *, exclude_player_id: str | None = None) -> None:
         payload = {"type": "presence_updated", "payload": self.get_presence_snapshot()}

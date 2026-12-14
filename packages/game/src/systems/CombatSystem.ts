@@ -413,6 +413,7 @@ export class CombatSystem {
       col.destroy();
     }
     this.colliders.length = 0;
+    this.vfxSystem.destroy();
     this.bossSystem.destroy();
     this.projectileSystem.destroy();
     this.enemyAISystem.destroy();

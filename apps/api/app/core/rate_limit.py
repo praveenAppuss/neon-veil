@@ -22,6 +22,14 @@ class SlidingWindowRateLimiter:
         now = time.monotonic()
         cutoff = now - self.window_seconds
         with self._lock:
+            # Reclaim stale client buckets periodically to keep memory bounded.
+            if len(self._buckets) > 2048:
+                stale_keys = [
+                    k for k, q in self._buckets.items() if not q or q[-1] <= cutoff
+                ]
+                for stale_key in stale_keys:
+                    del self._buckets[stale_key]
+
             bucket = self._buckets[key]
             while bucket and bucket[0] <= cutoff:
                 bucket.popleft()

@@ -424,6 +424,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       unsubscribe();
     }
     this.unsubscribers = [];
+    this.tweens.killAll();
     audioManager.stopAmbient();
     this.interactables?.destroy();
     this.combatSystem?.destroy();

@@ -7,6 +7,7 @@ import Phaser from 'phaser';
 export class CombatVfxSystem {
   private readonly scene: Phaser.Scene;
   private reducedMotion = false;
+  private destroyed = false;
 
   constructor(scene: Phaser.Scene, reducedMotion = false) {
     this.scene = scene;
@@ -21,7 +22,18 @@ export class CombatVfxSystem {
     return this.reducedMotion;
   }
 
+  public destroy(): void {
+    this.destroyed = true;
+  }
+
+  private canEmit(): boolean {
+    return !this.destroyed && Boolean(this.scene.sys?.isActive());
+  }
+
   public spawnMuzzleFlash(x: number, y: number, angleRad: number, color: number, radius = 9): void {
+    if (!this.canEmit()) {
+      return;
+    }
     const flash = this.scene.add
       .circle(x, y, radius, color, 0.85)
       .setDepth(28)
@@ -54,6 +66,9 @@ export class CombatVfxSystem {
   }
 
   public spawnHitEffect(x: number, y: number, color: number, burstScale = 1): void {
+    if (!this.canEmit()) {
+      return;
+    }
     const ring = this.scene.add
       .circle(x, y, 7 * burstScale, color, 0.7)
       .setStrokeStyle(1.5, 0xffffff, 0.8)
@@ -68,6 +83,10 @@ export class CombatVfxSystem {
       duration: 140,
       onComplete: () => ring.destroy(),
     });
+
+    if (this.reducedMotion) {
+      return;
+    }
 
     const sparkCount = 4;
     for (let i = 0; i < sparkCount; i += 1) {
@@ -87,6 +106,9 @@ export class CombatVfxSystem {
   }
 
   public spawnExplosion(x: number, y: number, primaryColor: number, scale = 1): void {
+    if (!this.canEmit()) {
+      return;
+    }
     const core = this.scene.add
       .circle(x, y, 14 * scale, 0xffffff, 0.9)
       .setDepth(30)
@@ -115,6 +137,10 @@ export class CombatVfxSystem {
       duration: 320,
       onComplete: () => shockwave.destroy(),
     });
+
+    if (this.reducedMotion) {
+      return;
+    }
 
     const debrisCount = 8;
     for (let i = 0; i < debrisCount; i += 1) {
@@ -155,6 +181,9 @@ export class CombatVfxSystem {
   }
 
   public spawnDamagePopup(x: number, y: number, damage: number, isCritical: boolean): void {
+    if (!this.canEmit()) {
+      return;
+    }
     const label = this.scene.add
       .text(x, y, isCritical ? `${damage}!` : `${damage}`, {
         fontFamily: 'monospace',
@@ -182,6 +211,9 @@ export class CombatVfxSystem {
   }
 
   public spawnLevelUpAura(x: number, y: number): void {
+    if (!this.canEmit()) {
+      return;
+    }
     const ring = this.scene.add
       .circle(x, y, 22, 0xa855f7, 0.2)
       .setStrokeStyle(2.5, 0x22d3ee, 0.95)

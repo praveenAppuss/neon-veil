@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import { ENVIRONMENT_CATALOG, type EnvironmentId } from '@neon-veil/shared';
 
 interface EnvironmentSvgPreviewProps {
@@ -10,7 +11,7 @@ interface EnvironmentSvgPreviewProps {
  * Procedural cyberpunk vector schematic preview representing each of the
  * 5 game environments without relying on external URLs.
  */
-export function EnvironmentSvgPreview({
+export const EnvironmentSvgPreview = memo(function EnvironmentSvgPreview({
   environmentId,
   locked = false,
   compact = false,
@@ -105,4 +106,4 @@ export function EnvironmentSvgPreview({
       </span>
     </div>
   );
-}
+});
