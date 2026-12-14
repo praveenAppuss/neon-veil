@@ -21,6 +21,7 @@ from app.schemas.progression import (
     WeaponUnlockRecordResponse,
 )
 from app.services.achievement_service import evaluate_player_achievements
+from app.services.anti_cheat_service import ensure_user_not_restricted, record_security_event
 from app.services.level_math import LevelProgress, calculate_xp_required_for_level, compute_level_progress
 from app.services.weapon_inventory import (
     ensure_inventory_initialized,
@@ -144,12 +145,24 @@ def record_mission_completion(
     payload: MissionCompletionRequest,
     profile_key: str,
 ) -> ProgressionResponse:
+    ensure_user_not_restricted(session, profile_key)
     repo = ProgressionRepository(session)
     record = repo.get_or_create(profile_key)
 
     processed_claims = list(record.processed_reward_ids or [])
-    # Idempotency guard: prevent duplicate mission reward processing.
+    # Idempotency guard: prevent duplicate mission reward processing and audit duplicates.
     if payload.reward_claim_id in processed_claims:
+        record_security_event(
+            session,
+            profile_key=profile_key,
+            event_type="DUPLICATE_REWARD_REQUEST",
+            details={
+                "missionId": payload.mission_id,
+                "rewardClaimId": payload.reward_claim_id,
+            },
+            action_taken="idempotent_ignored",
+            apply_auto_restriction=False,
+        )
         return _to_response(record)
 
     validate_mission_completion_access(record, payload.mission_id)
@@ -159,6 +172,18 @@ def record_mission_completion(
         MAX_SOLO_BOSS_MISSION_XP if expected_boss is not None else MAX_SOLO_MISSION_XP
     )
     if payload.xp_earned > max_allowed_xp or payload.enemies_eliminated > MAX_SOLO_MISSION_KILLS:
+        record_security_event(
+            session,
+            profile_key=profile_key,
+            event_type="FORGED_MISSION_COMPLETION",
+            details={
+                "missionId": payload.mission_id,
+                "xpEarned": payload.xp_earned,
+                "enemiesEliminated": payload.enemies_eliminated,
+                "maxAllowedXp": max_allowed_xp,
+            },
+            action_taken="rejected",
+        )
         raise AppError(
             status_code=status.HTTP_400_BAD_REQUEST,
             code="ABNORMAL_MISSION_REWARDS",
@@ -180,7 +205,22 @@ def record_mission_completion(
 
     record.missions_completed_count += 1
     record.total_eliminations += payload.enemies_eliminated
-    boss_credit_bonus = record_boss_defeat(record, payload.mission_id, payload.boss_defeated_id)
+    try:
+        boss_credit_bonus = record_boss_defeat(record, payload.mission_id, payload.boss_defeated_id)
+    except AppError as exc:
+        if exc.code == "BOSS_MISSION_MISMATCH":
+            session.rollback()
+            record_security_event(
+                session,
+                profile_key=profile_key,
+                event_type="FORGED_MISSION_COMPLETION",
+                details={
+                    "missionId": payload.mission_id,
+                    "bossDefeatedId": payload.boss_defeated_id,
+                },
+                action_taken="rejected",
+            )
+        raise
     credits_earned = 90 + payload.enemies_eliminated * 15 + boss_credit_bonus
     record.weapon_credits = int(record.weapon_credits or 0) + credits_earned
 

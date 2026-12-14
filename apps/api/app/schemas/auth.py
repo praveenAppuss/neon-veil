@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -18,6 +20,9 @@ class UserSummary(BaseModel):
     id: int
     username: str
     email: str
+    role: Literal["player", "admin"] = "player"
+    is_restricted: bool = False
+    restricted_until: str | None = None
 
 
 class AuthTokenResponse(BaseModel):

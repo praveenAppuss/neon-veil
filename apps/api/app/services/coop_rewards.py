@@ -9,6 +9,11 @@ from app.core.exceptions import AppError
 from app.repositories.progression_repository import ProgressionRepository
 from app.schemas.multiplayer import CoopClaimRewardResponseSchema
 from app.services.achievement_service import evaluate_player_achievements
+from app.services.anti_cheat_service import (
+    ensure_user_not_restricted,
+    record_match_audit,
+    record_security_event,
+)
 from app.services.level_math import compute_level_progress
 from app.services.multiplayer_service import MultiplayerHub
 from app.services.weapon_inventory import evaluate_weapon_unlocks
@@ -25,8 +30,16 @@ def claim_coop_session_reward(
     Validates a server-recorded cooperative match receipt and grants individual XP,
     credits, eliminations, boss clears, and Team Player achievement progress once.
     """
+    ensure_user_not_restricted(session, profile_key)
     receipt = hub.get_completed_receipt(session_id=session_id, player_id=profile_key)
     if receipt is None:
+        record_security_event(
+            session,
+            profile_key=profile_key,
+            event_type="FORGED_MISSION_COMPLETION",
+            details={"sessionId": session_id, "reason": "missing_server_receipt"},
+            action_taken="rejected",
+        )
         raise AppError(
             status_code=status.HTTP_404_NOT_FOUND,
             code="COOP_REWARD_NOT_FOUND",
@@ -39,6 +52,14 @@ def claim_coop_session_reward(
     processed_claims = list(record.processed_reward_ids or [])
 
     if claim_key in processed_claims:
+        record_security_event(
+            session,
+            profile_key=profile_key,
+            event_type="DUPLICATE_REWARD_REQUEST",
+            details={"sessionId": session_id, "claimKey": claim_key},
+            action_taken="idempotent_ignored",
+            apply_auto_restriction=False,
+        )
         return CoopClaimRewardResponseSchema(
             sessionId=session_id,
             claimed=False,
@@ -47,6 +68,22 @@ def claim_coop_session_reward(
             newTotalXp=int(record.total_xp),
             newLevel=int(record.level),
             multiplayerVictories=int(record.multiplayer_victories or 0),
+        )
+
+    audit_info = hub.get_session_audit(session_id)
+    if audit_info is not None:
+        record_match_audit(
+            session,
+            session_id=session_id,
+            room_id=str(audit_info["roomId"]),
+            mission_id=str(audit_info["missionId"]),
+            environment_id=str(audit_info["environmentId"]),
+            match_status=str(audit_info["status"]),
+            total_team_eliminations=int(audit_info["totalTeamEliminations"]),
+            boss_defeated_id=audit_info.get("bossDefeatedId"),
+            flags_count=int(audit_info.get("flagsCount", 0)),
+            participant_summary=list(audit_info.get("participantSummary", [])),
+            security_flags=list(audit_info.get("securityFlags", [])),
         )
 
     processed_claims.append(claim_key)
