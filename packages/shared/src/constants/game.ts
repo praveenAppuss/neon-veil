@@ -45,6 +45,14 @@ export const API_PATHS_MULTIPLAYER = {
   ws: '/multiplayer/ws',
 } as const;
 
+export const API_PATHS_ACHIEVEMENTS = {
+  list: '/achievements',
+} as const;
+
+export const API_PATHS_LEADERBOARD = {
+  list: '/leaderboard',
+} as const;
+
 export const BRIDGE_EVENT_NAMES = {
   ENGINE_READY: 'engine:ready',
   PRELOAD_PROGRESS: 'engine:preload_progress',
