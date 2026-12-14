@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 14 — Performance Optimization & Release Preparation
+- Implemented route-based `React.lazy` + `Suspense` splitting (`apps/web/src/app/router.tsx`) and Rollup `manualChunks` (`apps/web/vite.config.ts`), cutting initial entry chunk size from `2,008.73 kB` (`566.57 kB` gzip) down to `105.88 kB` (`31.09 kB` gzip) while isolating `vendor-phaser` (`1,208.02 kB`) strictly to game routes.
+- Optimized Phaser 3 simulation loops (`ProjectileSystem.ts`, `EnemyAISystem.ts`) using cached trigonometry and squared-distance bounds, hardened VFX scene-shutdown guards (`CombatVfxSystem.ts`), and added `this.tweens.killAll()` cleanup in `ForgottenDistrictScene.ts`.
+- Eliminated per-request SQLAlchemy `create_engine` pool creation in `apps/api/app/db/session.py` via cached `Engine`/`sessionmaker` pooling and clean lifespan disposal (`app/main.py`), cached achievement definition sync per bind, bounded `SlidingWindowRateLimiter` bucket memory, and added `MultiplayerHub.shutdown()` + selective lobby broadcasts.
+- Added [.env.production.example](.env.production.example), [docs/deployment.md](docs/deployment.md), [docs/performance-report.md](docs/performance-report.md), production logging tuning (`logging.py`), and regression tests (`apps/api/tests/test_performance_security.py`).
+
 ### Stage 13 — Achievements & Global Leaderboard
 - Added configurable achievement catalog across 7 categories (`combat`, `mission`, `boss`, `exploration`, `weapon`, `progression`, `multiplayer`), 5 rarity tiers, and 6 leaderboard category definitions in `@neon-veil/shared` (`constants/achievements.ts`, `types/achievements.ts`).
 - Implemented persistent SQLAlchemy achievement models (`AchievementDefinition`, `PlayerAchievement`) and Alembic migration `20261214_0006` with indexed summary columns (`bosses_defeated_count`, `unlocked_achievement_count`, `multiplayer_victories`) on `player_progressions`.

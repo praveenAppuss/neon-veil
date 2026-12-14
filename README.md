@@ -71,7 +71,7 @@ See [docs/git-workflow.md](./docs/git-workflow.md) and [docs/roadmap.md](./docs/
 
 ## Setup Direction (Progressive Stages)
 
-> **Current Status:** Stage 2 (Core Application Architecture and Setup) is complete. Gameplay mechanics are intentionally deferred to upcoming stages.
+> **Current Status:** Stage 14 (Performance Optimization & Release Preparation) complete. See [Deployment Guide](./docs/deployment.md) and [Performance Report](./docs/performance-report.md) for production setup and verified build metrics.
 
 ### 1. Environment Variables
 
@@ -118,6 +118,8 @@ Health check & tests:
 ## Documentation Index
 
 - [System Architecture](./docs/architecture.md)
+- [Deployment & Release Guide](./docs/deployment.md)
+- [Performance Report (Stage 14)](./docs/performance-report.md)
 - [Multiplayer Architecture & WebSocket Contracts](./docs/multiplayer.md)
 - [Achievements & Global Leaderboard](./docs/achievements-leaderboard.md)
 - [Game Design Document](./docs/game-design.md)
