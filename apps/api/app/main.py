@@ -9,6 +9,7 @@ from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging
+from app.core.rate_limit import SlidingWindowRateLimiter
 from app.services.multiplayer_service import MultiplayerHub
 
 
@@ -40,6 +41,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
 
     register_exception_handlers(app)
     app.state.multiplayer_hub = MultiplayerHub()
+    app.state.rate_limiter = SlidingWindowRateLimiter(max_requests=180, window_seconds=60)
     app.include_router(api_v1_router, prefix=settings.api_v1_prefix)
 
     return app

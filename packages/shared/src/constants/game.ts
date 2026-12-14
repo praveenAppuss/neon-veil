@@ -47,6 +47,7 @@ export const API_PATHS_MULTIPLAYER = {
 
 export const API_PATHS_ACHIEVEMENTS = {
   list: '/achievements',
+  claim: '/achievements/claim',
 } as const;
 
 export const API_PATHS_LEADERBOARD = {

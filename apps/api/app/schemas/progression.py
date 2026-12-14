@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
+from app.schemas.achievements import PlayerAchievementItemSchema
+
 
 class MissionCompletionRequest(BaseModel):
     mission_id: str = Field(min_length=1, max_length=96)
@@ -77,3 +79,4 @@ class ProgressionResponse(BaseModel):
     unlocked_mission_ids: list[str]
     mission_results: dict[str, MissionResultResponse]
     defeated_boss_ids: list[str]
+    newly_unlocked_achievements: list[PlayerAchievementItemSchema] = Field(default_factory=list)

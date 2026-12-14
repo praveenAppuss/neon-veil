@@ -20,6 +20,15 @@ export interface PlayerAchievementItem {
   unlockedAt: string | null;
   xpReward: number;
   xpRewarded: number;
+  rewardGranted?: boolean;
+}
+
+export interface AchievementClaimResponse {
+  claimedAchievementIds: string[];
+  xpGranted: number;
+  newTotalXp: number;
+  newLevel: number;
+  achievements: PlayerAchievementsResponse;
 }
 
 export interface PlayerAchievementsResponse {

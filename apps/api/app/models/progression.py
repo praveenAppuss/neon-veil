@@ -47,3 +47,12 @@ class PlayerProgression(Base, TimestampMixin):
         JSON, default=dict, nullable=False
     )
     defeated_boss_ids: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    bosses_defeated_count: Mapped[int] = mapped_column(
+        Integer, default=0, index=True, nullable=False
+    )
+    unlocked_achievement_count: Mapped[int] = mapped_column(
+        Integer, default=0, index=True, nullable=False
+    )
+    multiplayer_victories: Mapped[int] = mapped_column(
+        Integer, default=0, index=True, nullable=False
+    )
