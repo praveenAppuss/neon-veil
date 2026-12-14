@@ -30,6 +30,7 @@ from app.services.weapon_inventory import (
     purchase_weapon_upgrade_for_record,
 )
 from app.services.world_progression import (
+    MISSION_EXPECTED_BOSS,
     MISSION_TO_ENVIRONMENT,
     ensure_world_initialized,
     evaluate_world_unlocks,
@@ -41,6 +42,9 @@ from app.services.world_progression import (
 
 MAX_SKILL_LEVEL = 5
 MAX_CLAIM_HISTORY = 200
+MAX_SOLO_MISSION_XP = 5000
+MAX_SOLO_BOSS_MISSION_XP = 6500
+MAX_SOLO_MISSION_KILLS = 250
 VALID_SKILL_IDS = tuple(DEFAULT_SKILL_LEVELS.keys())
 
 
@@ -149,6 +153,17 @@ def record_mission_completion(
         return _to_response(record)
 
     validate_mission_completion_access(record, payload.mission_id)
+
+    expected_boss = MISSION_EXPECTED_BOSS.get(payload.mission_id)
+    max_allowed_xp = (
+        MAX_SOLO_BOSS_MISSION_XP if expected_boss is not None else MAX_SOLO_MISSION_XP
+    )
+    if payload.xp_earned > max_allowed_xp or payload.enemies_eliminated > MAX_SOLO_MISSION_KILLS:
+        raise AppError(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            code="ABNORMAL_MISSION_REWARDS",
+            message="Mission rewards exceed authoritative mission bounds.",
+        )
 
     processed_claims.append(payload.reward_claim_id)
     if len(processed_claims) > MAX_CLAIM_HISTORY:

@@ -57,6 +57,8 @@ class CoopPlayerCombatState:
     damage_dealt: int = 0
     kills: int = 0
     last_attack_ts: float = 0.0
+    last_sync_ts: float | None = None
+    abnormal_attack_strikes: int = 0
     chat_timestamps: list[float] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
@@ -281,6 +283,8 @@ class CoopMatchSession:
         self.objectives: list[CoopObjectiveState] = objectives
         self.completed_actions: set[str] = set()
         self.chat_history: list[dict[str, Any]] = []
+        self.security_flags: list[dict[str, Any]] = []
+        self.flags_count: int = 0
         self.players: dict[str, CoopPlayerCombatState] = {}
 
         for idx, p in enumerate(players):
@@ -311,6 +315,27 @@ class CoopMatchSession:
             "startedAt": self.started_at,
         }
 
+    def record_security_flag(
+        self,
+        *,
+        player_id: str,
+        event_type: str,
+        severity: str,
+        details: dict[str, Any],
+    ) -> None:
+        self.flags_count += 1
+        self.security_flags.append(
+            {
+                "playerId": player_id,
+                "eventType": event_type,
+                "severity": severity,
+                "details": details,
+                "timestamp": _now_iso(),
+            }
+        )
+        if len(self.security_flags) > 100:
+            self.security_flags = self.security_flags[-100:]
+
     def mark_player_disconnected(self, player_id: str) -> None:
         p = self.players.get(player_id)
         if p is not None:
@@ -337,6 +362,52 @@ class CoopMatchSession:
         if not all(math.isfinite(val) for val in (x, y, vx, vy, angle_rad)):
             raise ValueError("INVALID_MOVEMENT_VECTOR")
 
+        if x < -50.0 or x > 2850.0 or y < -50.0 or y > 1850.0:
+            self.record_security_flag(
+                player_id=player_id,
+                event_type="INVALID_TELEPORTATION",
+                severity="high",
+                details={"reason": "out_of_bounds", "x": x, "y": y},
+            )
+            raise ValueError("INVALID_TELEPORTATION")
+
+        now = time.monotonic()
+        dist = math.hypot(x - player.x, y - player.y)
+        if player.last_sync_ts is None:
+            if dist > 750.0:
+                self.record_security_flag(
+                    player_id=player_id,
+                    event_type="INVALID_TELEPORTATION",
+                    severity="high",
+                    details={"reason": "initial_spawn_jump", "distance": round(dist, 2)},
+                )
+                raise ValueError("INVALID_TELEPORTATION")
+        else:
+            dt = max(0.25, now - player.last_sync_ts)
+            max_allowed = 550.0 * dt + 220.0
+            if dist > max_allowed:
+                self.record_security_flag(
+                    player_id=player_id,
+                    event_type="IMPOSSIBLE_MOVEMENT_SPEED",
+                    severity="high",
+                    details={
+                        "distance": round(dist, 2),
+                        "maxAllowed": round(max_allowed, 2),
+                        "dtSeconds": round(dt, 3),
+                    },
+                )
+                raise ValueError("IMPOSSIBLE_MOVEMENT_SPEED")
+
+        if player.is_dead and dist > 25.0:
+            self.record_security_flag(
+                player_id=player_id,
+                event_type="DEAD_PLAYER_MOVEMENT",
+                severity="medium",
+                details={"distance": round(dist, 2)},
+            )
+            raise ValueError("PLAYER_DOWNED")
+
+        player.last_sync_ts = now
         player.x = max(0.0, min(2800.0, x))
         player.y = max(0.0, min(1800.0, y))
         player.vx = max(-550.0, min(550.0, vx))
@@ -347,7 +418,16 @@ class CoopMatchSession:
         if isinstance(payload.get("maxHp"), (int, float)):
             player.max_hp = max(100, min(400, int(payload["maxHp"])))
         if isinstance(payload.get("hp"), (int, float)):
-            player.hp = max(0, min(player.max_hp, int(payload["hp"])))
+            next_hp = max(0, min(player.max_hp, int(payload["hp"])))
+            if player.is_dead and next_hp > 0:
+                self.record_security_flag(
+                    player_id=player_id,
+                    event_type="INVALID_HEALTH_STATE",
+                    severity="high",
+                    details={"attemptedHp": next_hp},
+                )
+                raise ValueError("INVALID_HEALTH_STATE")
+            player.hp = next_hp
             player.is_dead = player.hp <= 0
 
         failure_reason: str | None = None
@@ -390,7 +470,41 @@ class CoopMatchSession:
         if enemy.defeated:
             raise ValueError("TARGET_ALREADY_DEFEATED")
 
-        max_cap = WEAPON_MAX_DAMAGE.get(weapon_id, 95)
+        if weapon_id not in WEAPON_MAX_DAMAGE:
+            self.record_security_flag(
+                player_id=player_id,
+                event_type="INVALID_WEAPON_USAGE",
+                severity="high",
+                details={"weaponId": weapon_id},
+            )
+            raise ValueError("INVALID_WEAPON_USAGE")
+
+        if not math.isfinite(raw_damage) or raw_damage <= 0:
+            self.record_security_flag(
+                player_id=player_id,
+                event_type="ABNORMAL_DAMAGE_VALUE",
+                severity="medium",
+                details={"weaponId": weapon_id, "rawDamage": raw_damage},
+            )
+            raise ValueError("INVALID_DAMAGE_VALUE")
+
+        max_cap = WEAPON_MAX_DAMAGE[weapon_id]
+        if raw_damage > max_cap * 1.5:
+            player.abnormal_attack_strikes += 1
+            self.record_security_flag(
+                player_id=player_id,
+                event_type="ABNORMAL_DAMAGE_VALUE",
+                severity="high",
+                details={
+                    "weaponId": weapon_id,
+                    "rawDamage": raw_damage,
+                    "maxCap": max_cap,
+                    "strikes": player.abnormal_attack_strikes,
+                },
+            )
+            if player.abnormal_attack_strikes >= 3:
+                raise ValueError("ABNORMAL_DAMAGE_REJECTED")
+
         validated_damage = max(1, min(max_cap, int(round(raw_damage))))
         applied = min(enemy.hp, validated_damage)
 
