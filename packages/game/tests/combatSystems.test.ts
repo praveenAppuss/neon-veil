@@ -149,7 +149,7 @@ describe('Enemy AI, Line of Sight, and District Spawns', () => {
     const colliders = getDistrictColliders();
     const spawn = FORGOTTEN_DISTRICT_MAP.playerSpawn;
 
-    expect(Object.keys(ENEMY_ARCHETYPES)).toHaveLength(3);
+    expect(Object.keys(ENEMY_ARCHETYPES).length).toBeGreaterThanOrEqual(7);
     expect(FORGOTTEN_DISTRICT_ENEMY_SPAWNS.length).toBeGreaterThanOrEqual(6);
 
     for (const enemy of FORGOTTEN_DISTRICT_ENEMY_SPAWNS) {

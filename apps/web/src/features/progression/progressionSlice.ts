@@ -1,5 +1,7 @@
 import { createAsyncThunk, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import {
+  BOSS_CATALOG,
+  BOSS_IDS,
   DEFAULT_ENVIRONMENT_ID,
   DEFAULT_EQUIPPED_LOADOUT,
   DEFAULT_MISSION_ID,
@@ -22,6 +24,7 @@ import {
   normalizeSkillLevels,
   normalizeWeaponUpgradeLevels,
   type AuthUserSummary,
+  type BossId,
   type EnvironmentId,
   type MissionCompletedPayload,
   type MissionCompletionRecord,
@@ -56,6 +59,10 @@ function isValidEnvironmentId(value: unknown): value is EnvironmentId {
 
 function isValidWeaponId(value: unknown): value is WeaponId {
   return typeof value === 'string' && (WEAPON_IDS as readonly string[]).includes(value);
+}
+
+function isValidBossId(value: unknown): value is BossId {
+  return typeof value === 'string' && (BOSS_IDS as readonly string[]).includes(value);
 }
 
 function buildStarterUnlockHistory(): WeaponUnlockRecord[] {
@@ -114,6 +121,7 @@ function buildDefaultSnapshot(): PlayerProgressionSnapshot {
     unlockedMissionIds: [...STARTER_MISSION_IDS],
     currentEnvironmentId: DEFAULT_ENVIRONMENT_ID,
     missionResults: {},
+    defeatedBossIds: [],
   };
 }
 
@@ -269,6 +277,9 @@ export function loadPersistedProgression(): PlayerProgressionSnapshot {
         parsed.missionResults && typeof parsed.missionResults === 'object'
           ? (parsed.missionResults as Record<string, MissionCompletionRecord>)
           : {},
+      defeatedBossIds: Array.isArray(parsed.defeatedBossIds)
+        ? parsed.defeatedBossIds.filter(isValidBossId)
+        : [],
     };
   } catch {
     return buildDefaultSnapshot();
@@ -309,6 +320,7 @@ function toSnapshot(state: ProgressionState): PlayerProgressionSnapshot {
     unlockedMissionIds: [...(state.unlockedMissionIds ?? STARTER_MISSION_IDS)],
     currentEnvironmentId: state.currentEnvironmentId ?? DEFAULT_ENVIRONMENT_ID,
     missionResults: { ...(state.missionResults ?? {}) },
+    defeatedBossIds: [...(state.defeatedBossIds ?? [])],
   };
 }
 
@@ -345,6 +357,9 @@ function applySnapshotToState(state: ProgressionState, snap: PlayerProgressionSn
     : state.unlockedMissionIds;
   state.currentEnvironmentId = snap.currentEnvironmentId ?? state.currentEnvironmentId;
   state.missionResults = snap.missionResults ? { ...snap.missionResults } : state.missionResults;
+  state.defeatedBossIds = Array.isArray(snap.defeatedBossIds)
+    ? [...snap.defeatedBossIds]
+    : state.defeatedBossIds;
 }
 
 function createInitialState(): ProgressionState {
@@ -388,6 +403,7 @@ export const persistMissionCompletion = createAsyncThunk<
       xp_earned: completed.rewards.totalXpEarned,
       enemies_eliminated: completed.rewards.enemiesEliminated,
       next_mission_id: completed.nextMissionId,
+      boss_defeated_id: completed.bossDefeatedId ?? null,
     });
   } catch {
     return null;
@@ -601,8 +617,18 @@ export const progressionSlice = createSlice({
         state.upgradePoints += lvl.level - previousLevel;
       }
 
+      let bossCreditsBonus = 0;
+      if (payload.bossDefeatedId && isValidBossId(payload.bossDefeatedId)) {
+        const defeated = state.defeatedBossIds ?? [];
+        if (!defeated.includes(payload.bossDefeatedId)) {
+          state.defeatedBossIds = [...defeated, payload.bossDefeatedId];
+          bossCreditsBonus = BOSS_CATALOG[payload.bossDefeatedId]?.creditsBonus ?? 0;
+        }
+      }
+
       const creditsEarned =
-        payload.weaponCreditsEarned ?? 90 + payload.rewards.enemiesEliminated * 15;
+        payload.weaponCreditsEarned ??
+        90 + payload.rewards.enemiesEliminated * 15 + bossCreditsBonus;
       state.weaponCredits += creditsEarned;
 
       state.missionsCompletedCount += 1;

@@ -3,7 +3,11 @@ import { ENEMY_ARCHETYPES, FORGOTTEN_DISTRICT_ENEMY_SPAWNS } from '../config/ene
 import type { WaveEnemyEntry } from '../config/missions';
 import { EnemyUnit } from '../entities/EnemyUnit';
 import { getDistrictColliders, type RectArea } from '../world/forgottenDistrictMap';
-import { hasLineOfSight, selectEnemyBehavior } from '../world/lineOfSight';
+import {
+  computeObstacleSteeredDirection,
+  hasLineOfSight,
+  selectEnemyBehavior,
+} from '../world/lineOfSight';
 import type { CombatAudioSystem } from './CombatAudioSystem';
 import type { CombatVfxSystem } from './CombatVfxSystem';
 import type { ProjectileSystem } from './ProjectileSystem';
@@ -85,6 +89,8 @@ export class EnemyAISystem {
 
     for (const enemy of this.enemies) {
       if (enemy.health.isDead()) {
+        enemy.behaviorState = 'death';
+        enemy.stop();
         continue;
       }
 
@@ -94,12 +100,41 @@ export class EnemyAISystem {
       const ey = enemy.container.y;
       const dist = Phaser.Math.Distance.Between(ex, ey, playerX, playerY);
 
-      if (dist <= enemy.config.detectionRadius * 1.3 && nowMs - enemy.lastLosCheckMs >= LOS_CHECK_INTERVAL_MS) {
+      if (
+        dist <= enemy.config.detectionRadius * 1.3 &&
+        nowMs - enemy.lastLosCheckMs >= LOS_CHECK_INTERVAL_MS
+      ) {
         enemy.cachedLos = hasLineOfSight(ex, ey, playerX, playerY, this.obstacles);
         enemy.lastLosCheckMs = nowMs;
+        if (enemy.cachedLos) {
+          enemy.lastKnownPlayerPos = { x: playerX, y: playerY };
+          enemy.lostSightAtMs = -Infinity;
+        } else if (enemy.alerted && enemy.lostSightAtMs === -Infinity) {
+          enemy.lostSightAtMs = nowMs;
+        }
       } else if (dist > enemy.config.detectionRadius * 1.3) {
         enemy.cachedLos = false;
+        if (enemy.alerted && enemy.lostSightAtMs === -Infinity) {
+          enemy.lostSightAtMs = nowMs;
+        }
       }
+
+      const newlyDetected =
+        !enemy.alerted &&
+        dist <= enemy.config.detectionRadius &&
+        enemy.cachedLos;
+      if (newlyDetected) {
+        enemy.alerted = true;
+        enemy.detectionUntilMs = nowMs + 220;
+        enemy.lastKnownPlayerPos = { x: playerX, y: playerY };
+        this.audio.trigger('enemy_alert');
+      }
+
+      const isStaggered = nowMs < enemy.hitStunUntilMs;
+      const detectionTelegraphActive = nowMs < enemy.detectionUntilMs;
+      const isIdleAtWaypoint = nowMs < enemy.idleUntilMs;
+      const timeSinceLostSightMs =
+        enemy.lostSightAtMs === -Infinity ? 0 : nowMs - enemy.lostSightAtMs;
 
       const nextState = selectEnemyBehavior({
         distanceToPlayer: dist,
@@ -108,20 +143,62 @@ export class EnemyAISystem {
         preferredMinRange: enemy.config.preferredMinRange,
         hasLineOfSight: enemy.cachedLos,
         wasAlerted: enemy.alerted,
+        isDead: enemy.health.isDead(),
+        isStaggered,
+        isIdleAtWaypoint,
+        detectionTelegraphActive,
+        hasSearchTarget: enemy.lastKnownPlayerPos !== null,
+        timeSinceLostSightMs,
       });
 
       enemy.behaviorState = nextState;
 
-      if (nextState === 'patrol') {
-        enemy.alerted = false;
-        this.runPatrol(enemy);
+      if (nextState === 'take_damage') {
+        enemy.setAlertBadgeVisible(false);
+        enemy.lastKnownPlayerPos = { x: playerX, y: playerY };
         continue;
       }
 
-      if (!enemy.alerted) {
-        this.audio.trigger('enemy_alert');
+      if (nextState === 'detection') {
+        enemy.setAlertBadgeVisible(true, '!');
+        enemy.stop();
+        const detectAngle = Math.atan2(playerY - ey, playerX - ex);
+        enemy.setFacingAngle(detectAngle);
+        continue;
       }
-      enemy.alerted = true;
+
+      if (nextState === 'idle') {
+        enemy.alerted = false;
+        enemy.lastKnownPlayerPos = null;
+        enemy.setAlertBadgeVisible(false);
+        enemy.stop();
+        continue;
+      }
+
+      if (nextState === 'patrol') {
+        enemy.alerted = false;
+        enemy.lastKnownPlayerPos = null;
+        enemy.setAlertBadgeVisible(false);
+        this.runPatrol(enemy, nowMs);
+        continue;
+      }
+
+      if (nextState === 'search') {
+        enemy.setAlertBadgeVisible(true, '?');
+        const target = enemy.lastKnownPlayerPos;
+        if (!target || Phaser.Math.Distance.Between(ex, ey, target.x, target.y) <= 22) {
+          enemy.stop();
+          const scanAngle = Math.sin(nowMs * 0.005) * 1.4;
+          enemy.setFacingAngle(scanAngle);
+        } else {
+          const searchAngle = Math.atan2(target.y - ey, target.x - ex);
+          enemy.setFacingAngle(searchAngle);
+          this.moveWithObstacleAvoidance(enemy, target.x, target.y, enemy.config.moveSpeed * 0.85, nowMs);
+        }
+        continue;
+      }
+
+      enemy.setAlertBadgeVisible(false);
       const angleToPlayer = Math.atan2(playerY - ey, playerX - ex);
       enemy.setFacingAngle(angleToPlayer);
 
@@ -129,16 +206,18 @@ export class EnemyAISystem {
         if (dist <= 320) {
           this.audio.trigger('enemy_move');
         }
-        this.moveTowards(enemy, playerX, playerY, enemy.config.moveSpeed);
+        this.moveWithObstacleAvoidance(enemy, playerX, playerY, enemy.config.moveSpeed, nowMs);
       } else if (nextState === 'retreat') {
-        // Cyber Soldier & ranged units back up to maintain attack distance.
-        const awayX = ex - Math.cos(angleToPlayer) * 120;
-        const awayY = ey - Math.sin(angleToPlayer) * 120;
-        this.moveTowards(enemy, awayX, awayY, enemy.config.moveSpeed * 0.85);
+        // Kiter / soldier backs up smoothly while continuing to fire
+        const awayX = ex - Math.cos(angleToPlayer) * 140;
+        const awayY = ey - Math.sin(angleToPlayer) * 140;
+        this.moveWithObstacleAvoidance(enemy, awayX, awayY, enemy.config.moveSpeed * 0.9, nowMs);
         this.tryEnemyAttack(enemy, nowMs, angleToPlayer);
       } else {
         enemy.stop();
-        this.tryEnemyAttack(enemy, nowMs, angleToPlayer);
+        if (nowMs >= enemy.attackRecoveryUntilMs) {
+          this.tryEnemyAttack(enemy, nowMs, angleToPlayer);
+        }
       }
     }
   }
@@ -216,7 +295,7 @@ export class EnemyAISystem {
     this.group.clear(false, false);
   }
 
-  private runPatrol(enemy: EnemyUnit): void {
+  private runPatrol(enemy: EnemyUnit, nowMs: number): void {
     if (enemy.waypoints.length === 0) {
       enemy.stop();
       return;
@@ -231,17 +310,50 @@ export class EnemyAISystem {
 
     if (dist <= 12) {
       enemy.waypointIndex = (enemy.waypointIndex + 1) % enemy.waypoints.length;
+      enemy.idleUntilMs = nowMs + 520;
+      enemy.stop();
+      return;
     }
 
     const nextTarget = enemy.waypoints[enemy.waypointIndex];
     const angle = Math.atan2(nextTarget.y - enemy.container.y, nextTarget.x - enemy.container.x);
     enemy.setFacingAngle(angle);
-    this.moveTowards(enemy, nextTarget.x, nextTarget.y, enemy.config.moveSpeed * 0.65);
+    this.moveWithObstacleAvoidance(enemy, nextTarget.x, nextTarget.y, enemy.config.moveSpeed * 0.65, nowMs);
   }
 
-  private moveTowards(enemy: EnemyUnit, targetX: number, targetY: number, speed: number): void {
-    const angle = Math.atan2(targetY - enemy.container.y, targetX - enemy.container.x);
-    enemy.body.setVelocity(Math.cos(angle) * speed, Math.sin(angle) * speed);
+  private moveWithObstacleAvoidance(
+    enemy: EnemyUnit,
+    targetX: number,
+    targetY: number,
+    speed: number,
+    nowMs: number,
+  ): void {
+    if (nowMs - enemy.lastStuckCheckMs >= 380) {
+      const moved = Phaser.Math.Distance.Between(
+        enemy.container.x,
+        enemy.container.y,
+        enemy.lastStuckX,
+        enemy.lastStuckY,
+      );
+      if (moved < 5) {
+        enemy.stuckUntilMs = nowMs + 560;
+        enemy.stuckFlipSign = enemy.stuckFlipSign === 1 ? -1 : 1;
+      }
+      enemy.lastStuckCheckMs = nowMs;
+      enemy.lastStuckX = enemy.container.x;
+      enemy.lastStuckY = enemy.container.y;
+    }
+
+    const isStuck = nowMs < enemy.stuckUntilMs;
+    const dir = computeObstacleSteeredDirection(
+      enemy.container.x,
+      enemy.container.y,
+      targetX,
+      targetY,
+      isStuck,
+      enemy.stuckFlipSign,
+    );
+    enemy.body.setVelocity(dir.vxNorm * speed, dir.vyNorm * speed);
   }
 
   private tryEnemyAttack(enemy: EnemyUnit, nowMs: number, angleToPlayer: number): void {
@@ -262,6 +374,7 @@ export class EnemyAISystem {
     }
 
     enemy.lastAttackTimeMs = nowMs;
+    enemy.attackRecoveryUntilMs = nowMs + enemy.config.attackRecoveryMs;
     const muzzleDist = enemy.config.bodyRadius + 8;
     const spawnX = enemy.container.x + Math.cos(angleToPlayer) * muzzleDist;
     const spawnY = enemy.container.y + Math.sin(angleToPlayer) * muzzleDist;
@@ -269,18 +382,23 @@ export class EnemyAISystem {
     this.vfx.spawnMuzzleFlash(spawnX, spawnY, angleToPlayer, enemy.config.projectileColor, 7);
     this.audio.trigger('enemy_attack');
 
-    this.projectiles.spawn({
-      owner: 'enemy',
-      x: spawnX,
-      y: spawnY,
-      angleRad: angleToPlayer,
-      speed: enemy.config.projectileSpeed,
-      damage: enemy.config.attackDamage,
-      radius: enemy.config.projectileRadius,
-      maxRangePx: enemy.config.attackRange + 90,
-      color: enemy.config.projectileColor,
-      trailColor: enemy.config.accentColor,
-    });
+    const count = Math.max(1, enemy.config.projectileSpreadCount);
+    const totalSpread = enemy.config.burstSpreadRad;
+    for (let i = 0; i < count; i += 1) {
+      const offset = count > 1 ? ((i / (count - 1)) - 0.5) * totalSpread : 0;
+      this.projectiles.spawn({
+        owner: 'enemy',
+        x: spawnX,
+        y: spawnY,
+        angleRad: angleToPlayer + offset,
+        speed: enemy.config.projectileSpeed,
+        damage: enemy.config.attackDamage,
+        radius: enemy.config.projectileRadius,
+        maxRangePx: enemy.config.attackRange + 90,
+        color: enemy.config.projectileColor,
+        trailColor: enemy.config.accentColor,
+      });
+    }
   }
 
   private removeEnemy(enemy: EnemyUnit): void {

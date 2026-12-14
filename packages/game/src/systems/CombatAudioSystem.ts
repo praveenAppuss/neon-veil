@@ -20,7 +20,12 @@ export type CombatAudioCue =
   | 'door_open'
   | 'terminal_activate'
   | 'collect_item'
-  | 'alarm_warning';
+  | 'alarm_warning'
+  | 'boss_intro'
+  | 'boss_phase'
+  | 'boss_attack'
+  | 'boss_shield'
+  | 'boss_defeat';
 
 export interface CombatAudioEvent {
   cue: CombatAudioCue;

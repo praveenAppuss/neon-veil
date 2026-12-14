@@ -30,6 +30,7 @@ from app.services.world_progression import (
     MISSION_TO_ENVIRONMENT,
     ensure_world_initialized,
     evaluate_world_unlocks,
+    record_boss_defeat,
     record_mission_result,
     select_world_target,
     validate_mission_completion_access,
@@ -144,6 +145,7 @@ def _to_response(record: PlayerProgression) -> ProgressionResponse:
         unlocked_environment_ids=list(record.unlocked_environment_ids or ["neon_city"]),
         unlocked_mission_ids=list(record.unlocked_mission_ids or ["mission-01-signal-breach"]),
         mission_results=mission_results,
+        defeated_boss_ids=list(record.defeated_boss_ids or []),
     )
 
 
@@ -183,7 +185,8 @@ def record_mission_completion(
 
     record.missions_completed_count += 1
     record.total_eliminations += payload.enemies_eliminated
-    credits_earned = 90 + payload.enemies_eliminated * 15
+    boss_credit_bonus = record_boss_defeat(record, payload.mission_id, payload.boss_defeated_id)
+    credits_earned = 90 + payload.enemies_eliminated * 15 + boss_credit_bonus
     record.weapon_credits = int(record.weapon_credits or 0) + credits_earned
 
     completed = list(record.completed_mission_ids or [])

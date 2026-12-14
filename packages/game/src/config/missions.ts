@@ -1,5 +1,6 @@
 import {
   DEFAULT_MISSION_ID,
+  type BossId,
   type EnvironmentId,
   type ObjectiveType,
 } from '@neon-veil/shared';
@@ -53,6 +54,12 @@ export interface MissionWaveConfig {
   enemies: WaveEnemyEntry[];
 }
 
+export interface MissionBossEncounter {
+  bossId: BossId;
+  spawnX: number;
+  spawnY: number;
+}
+
 export interface MissionConfig {
   id: string;
   environmentId: EnvironmentId;
@@ -67,6 +74,7 @@ export interface MissionConfig {
   collectibles: MissionCollectibleSpec[];
   activationPoints: MissionActivationPointSpec[];
   waves: MissionWaveConfig[];
+  bossEncounter?: MissionBossEncounter;
 }
 
 export const MISSION_CATALOG: Record<string, MissionConfig> = {
@@ -599,10 +607,10 @@ export const MISSION_CATALOG: Record<string, MissionConfig> = {
         intermissionMs: 0,
         waveXpBonus: 160,
         enemies: [
-          { archetype: 'heavy_unit', x: 1920, y: 370, waypoints: [{ x: 1780, y: 370 }, { x: 2100, y: 370 }] },
+          { archetype: 'heavy_guard', x: 1920, y: 370, waypoints: [{ x: 1780, y: 370 }, { x: 2100, y: 370 }] },
           { archetype: 'heavy_unit', x: 1640, y: 750, waypoints: [{ x: 1500, y: 750 }, { x: 1920, y: 750 }] },
-          { archetype: 'cyber_soldier', x: 1200, y: 1220, waypoints: [{ x: 1100, y: 1220 }, { x: 1300, y: 1360 }] },
-          { archetype: 'security_drone', x: 980, y: 690, waypoints: [{ x: 920, y: 690 }, { x: 1280, y: 690 }] },
+          { archetype: 'assassin', x: 1200, y: 1220, waypoints: [{ x: 1100, y: 1220 }, { x: 1300, y: 1360 }] },
+          { archetype: 'ranged_hunter', x: 980, y: 690, waypoints: [{ x: 920, y: 690 }, { x: 1280, y: 690 }] },
         ],
       },
     ],
@@ -689,9 +697,9 @@ export const MISSION_CATALOG: Record<string, MissionConfig> = {
         waveXpBonus: 140,
         enemies: [
           { archetype: 'cyber_soldier', x: 760, y: 740, waypoints: [{ x: 660, y: 740 }, { x: 1080, y: 740 }] },
-          { archetype: 'cyber_soldier', x: 1320, y: 720, waypoints: [{ x: 1200, y: 720 }, { x: 1620, y: 720 }] },
-          { archetype: 'security_drone', x: 600, y: 320, waypoints: [{ x: 540, y: 320 }, { x: 660, y: 200 }] },
-          { archetype: 'heavy_unit', x: 1100, y: 1120, waypoints: [{ x: 1020, y: 1120 }, { x: 1180, y: 1300 }] },
+          { archetype: 'ranged_hunter', x: 1320, y: 720, waypoints: [{ x: 1200, y: 720 }, { x: 1620, y: 720 }] },
+          { archetype: 'assassin', x: 600, y: 320, waypoints: [{ x: 540, y: 320 }, { x: 660, y: 200 }] },
+          { archetype: 'heavy_guard', x: 1100, y: 1120, waypoints: [{ x: 1020, y: 1120 }, { x: 1180, y: 1300 }] },
         ],
       },
       {
@@ -700,10 +708,10 @@ export const MISSION_CATALOG: Record<string, MissionConfig> = {
         intermissionMs: 0,
         waveXpBonus: 200,
         enemies: [
-          { archetype: 'heavy_unit', x: 1720, y: 220, waypoints: [{ x: 1580, y: 220 }, { x: 1960, y: 220 }] },
-          { archetype: 'heavy_unit', x: 1680, y: 740, waypoints: [{ x: 1520, y: 740 }, { x: 1960, y: 740 }] },
-          { archetype: 'cyber_soldier', x: 1460, y: 690, waypoints: [{ x: 1360, y: 690 }, { x: 1740, y: 690 }] },
-          { archetype: 'security_drone', x: 960, y: 700, waypoints: [{ x: 860, y: 700 }, { x: 1240, y: 700 }] },
+          { archetype: 'elite_commander', x: 1720, y: 220, waypoints: [{ x: 1580, y: 220 }, { x: 1960, y: 220 }] },
+          { archetype: 'heavy_guard', x: 1680, y: 740, waypoints: [{ x: 1520, y: 740 }, { x: 1960, y: 740 }] },
+          { archetype: 'assassin', x: 1460, y: 690, waypoints: [{ x: 1360, y: 690 }, { x: 1740, y: 690 }] },
+          { archetype: 'ranged_hunter', x: 960, y: 700, waypoints: [{ x: 860, y: 700 }, { x: 1240, y: 700 }] },
         ],
       },
     ],
@@ -865,6 +873,74 @@ export const MISSION_CATALOG: Record<string, MissionConfig> = {
           { archetype: 'heavy_unit', x: 1880, y: 720, waypoints: [{ x: 1700, y: 720 }, { x: 2120, y: 720 }] },
           { archetype: 'heavy_unit', x: 1840, y: 310, waypoints: [{ x: 1680, y: 310 }, { x: 2060, y: 310 }] },
           { archetype: 'cyber_soldier', x: 1340, y: 720, waypoints: [{ x: 1240, y: 720 }, { x: 1640, y: 720 }] },
+        ],
+      },
+    ],
+  },
+  'mission-11-warden-citadel': {
+    id: 'mission-11-warden-citadel',
+    environmentId: 'neon_city',
+    isOptional: true,
+    title: 'BOSS RAID: THE WARDEN',
+    description:
+      'Engage Aegis Armored Commander THE WARDEN on Neon City Boulevard, dodge telegraphed shockwaves, and shatter his core.',
+    nextMissionId: 'mission-03-sublevel-tap',
+    baseMissionXp: 680,
+    xpPerElimination: 45,
+    bossEncounter: {
+      bossId: 'the_warden',
+      spawnX: 1040,
+      spawnY: 780,
+    },
+    objectives: [
+      { id: 'obj-m11-boss', type: 'defeat_boss', label: 'Defeat THE WARDEN (MK-IX Commander)', target: 1 },
+    ],
+    reachZones: [],
+    collectibles: [],
+    activationPoints: [],
+    waves: [
+      {
+        waveNumber: 1,
+        label: 'Warden Vanguard Escort',
+        intermissionMs: 0,
+        waveXpBonus: 120,
+        enemies: [
+          { archetype: 'security_drone', x: 960, y: 690, waypoints: [{ x: 860, y: 690 }, { x: 1120, y: 690 }] },
+          { archetype: 'assassin', x: 1120, y: 880, waypoints: [{ x: 980, y: 880 }, { x: 1260, y: 880 }] },
+        ],
+      },
+    ],
+  },
+  'mission-12-phantom-zenith': {
+    id: 'mission-12-phantom-zenith',
+    environmentId: 'rooftop_district',
+    isOptional: true,
+    title: 'BOSS RAID: PHANTOM ZERO',
+    description:
+      'Confront experimental combat unit PHANTOM ZERO across the Zenith Spire Skybridge and exploit overheat windows.',
+    nextMissionId: null,
+    baseMissionXp: 1100,
+    xpPerElimination: 65,
+    bossEncounter: {
+      bossId: 'phantom_zero',
+      spawnX: 1060,
+      spawnY: 780,
+    },
+    objectives: [
+      { id: 'obj-m12-boss', type: 'defeat_boss', label: 'Defeat PHANTOM ZERO', target: 1 },
+    ],
+    reachZones: [],
+    collectibles: [],
+    activationPoints: [],
+    waves: [
+      {
+        waveNumber: 1,
+        label: 'Apex Interceptor Escort',
+        intermissionMs: 0,
+        waveXpBonus: 180,
+        enemies: [
+          { archetype: 'ranged_hunter', x: 1220, y: 710, waypoints: [{ x: 1120, y: 710 }, { x: 1320, y: 710 }] },
+          { archetype: 'elite_commander', x: 1260, y: 860, waypoints: [{ x: 1160, y: 860 }, { x: 1420, y: 860 }] },
         ],
       },
     ],

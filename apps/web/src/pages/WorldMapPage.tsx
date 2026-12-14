@@ -86,6 +86,7 @@ export function WorldMapPage() {
           unlockedMissionIds={progression.unlockedMissionIds ?? [...STARTER_MISSION_IDS]}
           completedMissionIds={progression.completedMissionIds}
           missionResults={progression.missionResults ?? {}}
+          defeatedBossIds={progression.defeatedBossIds ?? []}
           worldError={progression.worldError}
           onDeployMission={(envId, mId) => {
             void handleDeployMission(envId, mId);

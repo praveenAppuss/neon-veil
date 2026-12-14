@@ -38,6 +38,12 @@ export const AUDIO_SFX_IDS = [
   'collect_item',
   'alarm_warning',
   'ambient_hum',
+  // Boss
+  'boss_intro',
+  'boss_phase',
+  'boss_attack',
+  'boss_shield',
+  'boss_defeat',
   // UI
   'ui_hover',
   'ui_confirm',

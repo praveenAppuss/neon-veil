@@ -104,6 +104,9 @@ export class ForgottenDistrictScene extends Phaser.Scene {
         onEnemyDefeated: () => {
           this.handleEnemyDefeated();
         },
+        onBossDefeated: (bossId, xpBonus) => {
+          this.handleBossDefeated(bossId, xpBonus);
+        },
         onPlayerDied: () => {
           this.handlePlayerDied();
         },
@@ -115,7 +118,16 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       audioManager.applySettings(settings);
     }
     audioManager.startAmbient(envConfig.id);
-    audioManager.transitionMusic('gameplay', 420);
+    if (missionConfig.bossEncounter) {
+      this.combatSystem.spawnBoss(
+        missionConfig.bossEncounter.bossId,
+        missionConfig.bossEncounter.spawnX,
+        missionConfig.bossEncounter.spawnY,
+      );
+      audioManager.transitionMusic('boss', 360);
+    } else {
+      audioManager.transitionMusic('gameplay', 420);
+    }
 
     this.input.once('pointerdown', () => audioManager.unlock());
     this.input.keyboard?.once('keydown', () => audioManager.unlock());
@@ -316,6 +328,18 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     this.syncMissionSnapshot();
 
     if (completedByKill || this.missionManager.getStatus() === 'completed') {
+      this.finalizeMissionSuccess();
+    }
+  }
+
+  private handleBossDefeated(bossId: import('@neon-veil/shared').BossId, xpBonus: number): void {
+    if (!this.missionManager || this.missionEnded) {
+      return;
+    }
+    const completedByBoss = this.missionManager.recordBossDefeated(bossId, xpBonus);
+    this.syncMissionSnapshot();
+
+    if (completedByBoss || this.missionManager.getStatus() === 'completed') {
       this.finalizeMissionSuccess();
     }
   }

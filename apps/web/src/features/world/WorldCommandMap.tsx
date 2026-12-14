@@ -12,7 +12,9 @@ import {
 import {
   ENVIRONMENT_CATALOG,
   ENVIRONMENT_IDS,
+  WORLD_MISSION_METADATA,
   getMissionsForEnvironment,
+  type BossId,
   type EnvironmentId,
   type MissionCompletionRecord,
 } from '@neon-veil/shared';
@@ -25,6 +27,7 @@ interface WorldCommandMapProps {
   unlockedMissionIds: string[];
   completedMissionIds: string[];
   missionResults: Record<string, MissionCompletionRecord>;
+  defeatedBossIds?: BossId[];
   worldError: string | null;
   onDeployMission: (environmentId: EnvironmentId, missionId: string) => void;
 }
@@ -40,6 +43,7 @@ export function WorldCommandMap({
   unlockedMissionIds,
   completedMissionIds,
   missionResults,
+  defeatedBossIds = [],
   worldError,
   onDeployMission,
 }: WorldCommandMapProps) {
@@ -65,7 +69,7 @@ export function WorldCommandMap({
 
           <div className="flex flex-wrap items-center gap-3 font-mono text-xs">
             <span className="rounded border border-emerald-400/40 bg-emerald-500/15 px-3 py-1.5 text-emerald-200">
-              Operations Completed: {completedMissionIds.length} / 10
+              Operations Completed: {completedMissionIds.length} / {WORLD_MISSION_METADATA.length}
             </span>
           </div>
         </div>
@@ -277,6 +281,9 @@ export function WorldCommandMap({
                 const missionUnlocked =
                   isSelectedEnvUnlocked && unlockedMissionIds.includes(mission.id);
                 const missionCompleted = completedMissionIds.includes(mission.id);
+                const bossDefeated = Boolean(
+                  mission.bossId && defeatedBossIds.includes(mission.bossId),
+                );
                 const result = missionResults[mission.id];
                 const isSelectedCurrent = currentMissionId === mission.id;
 
@@ -287,7 +294,9 @@ export function WorldCommandMap({
                     className={`rounded border p-4 transition-colors ${
                       isSelectedCurrent
                         ? 'border-cyan-400/65 bg-cyan-950/25'
-                        : 'border-white/15 bg-veil-surface/75'
+                        : mission.bossId
+                          ? 'border-rose-500/40 bg-veil-surface/85'
+                          : 'border-white/15 bg-veil-surface/75'
                     }`}
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
@@ -295,12 +304,18 @@ export function WorldCommandMap({
                         <div className="flex flex-wrap items-center gap-2 font-mono text-[10px] uppercase">
                           <span
                             className={`rounded border px-1.5 py-0.5 ${
-                              mission.isOptional
-                                ? 'border-purple-400/50 bg-purple-500/20 text-purple-200'
-                                : 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
+                              mission.bossId
+                                ? 'border-rose-400/60 bg-rose-500/20 font-bold text-rose-200'
+                                : mission.isOptional
+                                  ? 'border-purple-400/50 bg-purple-500/20 text-purple-200'
+                                  : 'border-cyan-400/50 bg-cyan-500/20 text-cyan-200'
                             }`}
                           >
-                            {mission.isOptional ? 'Optional Side Op' : 'Campaign Mission'}
+                            {mission.bossId
+                              ? 'Boss Raid'
+                              : mission.isOptional
+                                ? 'Optional Side Op'
+                                : 'Campaign Mission'}
                           </span>
                           <span className="text-veil-muted">
                             Difficulty {mission.difficultyRating}/5
@@ -308,7 +323,8 @@ export function WorldCommandMap({
                           {missionCompleted ? (
                             <span className="inline-flex items-center gap-1 rounded border border-emerald-400/50 bg-emerald-500/20 px-1.5 py-0.5 text-emerald-200">
                               <CheckCircle2 className="h-3 w-3" />
-                              Completed{result ? ` (${result.completions}x)` : ''}
+                              {bossDefeated ? 'Boss Defeated' : 'Completed'}
+                              {result ? ` (${result.completions}x)` : ''}
                             </span>
                           ) : null}
                         </div>
