@@ -14,6 +14,7 @@ import { AtmosphereSystem } from '../systems/AtmosphereSystem';
 import { audioManager } from '../systems/AudioManager';
 import { CameraController } from '../systems/CameraController';
 import { CombatSystem } from '../systems/CombatSystem';
+import { CoopSyncController } from '../systems/CoopSyncController';
 import { EnvironmentManager } from '../systems/EnvironmentManager';
 import { InputController } from '../systems/InputController';
 import { MissionManager } from '../systems/MissionManager';
@@ -32,6 +33,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
   private cameraController?: CameraController;
   private atmosphere?: AtmosphereSystem;
   private combatSystem?: CombatSystem;
+  private coopSync?: CoopSyncController;
   private missionManager?: MissionManager;
   private waveManager?: WaveManager;
   private interactables?: MissionInteractables;
@@ -136,6 +138,9 @@ export class ForgottenDistrictScene extends Phaser.Scene {
       this.cameras.main.fadeIn(260, 4, 7, 15);
     }
 
+    const localPlayerId = this.registry.get('localPlayerId') as string | undefined;
+    this.coopSync = new CoopSyncController(this, this.bridge, localPlayerId);
+
     this.interactables = new MissionInteractables(
       this,
       missionConfig,
@@ -198,6 +203,12 @@ export class ForgottenDistrictScene extends Phaser.Scene {
           this.combatSystem?.applyLoadout(equippedLoadout, weaponUpgrades);
         },
       );
+      const offRemotePlayers = this.bridge.on(
+        BRIDGE_EVENT_NAMES.UI_COOP_REMOTE_PLAYERS,
+        ({ players }) => {
+          this.coopSync?.syncRemotePlayers(players);
+        },
+      );
       this.unsubscribers.push(
         offPause,
         offSettings,
@@ -205,6 +216,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
         offStartMission,
         offSkills,
         offLoadout,
+        offRemotePlayers,
       );
     }
 
@@ -266,6 +278,21 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     );
     this.combatSystem.update(time, false);
     this.atmosphere?.update(delta);
+    this.coopSync?.update(delta);
+
+    const syncPos = this.player.getPosition();
+    const healthSnap = this.combatSystem.playerHealth.getSnapshot(time);
+    this.coopSync?.emitLocalPlayerState({
+      nowMs: time,
+      x: syncPos.x,
+      y: syncPos.y,
+      vx: this.player.body.velocity.x,
+      vy: this.player.body.velocity.y,
+      angleRad: this.player.getAimAngle(),
+      isMoving: movement.isMoving,
+      hp: healthSnap.hp,
+      maxHp: healthSnap.maxHp,
+    });
 
     const prevWave = this.waveManager.getSnapshot();
     this.waveManager.update(delta, false);
@@ -427,6 +454,7 @@ export class ForgottenDistrictScene extends Phaser.Scene {
     this.tweens.killAll();
     audioManager.stopAmbient();
     this.interactables?.destroy();
+    this.coopSync?.destroy();
     this.combatSystem?.destroy();
     this.environmentManager?.destroy();
     this.inputController?.destroy();
