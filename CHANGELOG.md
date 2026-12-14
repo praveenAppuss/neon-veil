@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 16 — Anti-Cheat, Security Hardening & Competitive Ranking
+- Strengthened server-authoritative gameplay validation in `apps/api/app/services/coop_session.py` and `progression_service.py` (movement delta & teleportation rejection, dead-player warp/self-heal rejection, strict weapon catalog & anomaly strike caps, solo mission XP/kill/boss validation, and server-side match audit persistence).
+- Built modular `AntiCheatService` (`apps/api/app/services/anti_cheat_service.py`) with persistent `SecurityEvent`, `ModerationActionLog`, and `MatchAuditRecord` tables (Alembic migration `20261214_0007`), configurable suspicion point weights, 15-minute graduated temporary cooldowns without single-event permanent bans, WebSocket flood disconnects (`4408`), and HTTP security headers (`main.py`).
+- Extended the existing Global Leaderboard (`leaderboard_service.py`, `LeaderboardPage.tsx`, `@neon-veil/shared/constants/ranking.ts`) with Seasonal Competitive Ranking (`S1-SIGNAL-ZERO`), deterministic Elo + performance rating calculation (`ranking_service.py`), 6 competitive tiers, tier filters, W/L records, personal match ledger (`GET /api/v1/leaderboard/competitive/me`), and truthful `awaitingMatchIntegration` state when zero ranked matches exist.
+- Added administrator-restricted Moderation & Security Dashboard (`apps/api/app/api/v1/endpoints/admin.py`, `apps/web/src/pages/AdminSecurityPage.tsx` at `/admin/security`) strictly gated by DB-verified `require_admin_user` (`403 ADMIN_REQUIRED`), plus comprehensive Stage 16 tests (`test_security_anticheat_ranking.py`, `rankingContracts.test.ts`, `SecurityRankingDashboard.test.tsx`) and documentation (`docs/security-anticheat-ranking.md`).
+
 ### Stage 15 — Advanced Multiplayer Gameplay
 - Added cooperative multiplayer session, player movement sync, enemy/boss target sync, objective sync, team chat, individual reward, and match history contracts in `@neon-veil/shared` (`constants/multiplayer.ts`, `types/multiplayer.ts`, `contracts/bridge.ts`).
 - Built authoritative backend cooperative match engine (`apps/api/app/services/coop_session.py`) and verified server reward claim pipeline (`apps/api/app/services/coop_rewards.py`, `POST /api/v1/multiplayer/sessions/claim-reward`, `GET /api/v1/multiplayer/history`) with per-weapon damage caps, rate limits, HTML-escaped team chat, duplicate `coop:{session_id}` guard, and `team_player` achievement integration (`apps/api/tests/test_coop_gameplay.py`).
