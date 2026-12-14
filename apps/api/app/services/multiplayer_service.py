@@ -9,6 +9,7 @@ from uuid import uuid4
 
 from fastapi import WebSocket
 
+from app.services.coop_session import CoopMatchSession
 from app.services.world_progression import ALL_ENVIRONMENT_IDS, MISSION_TO_ENVIRONMENT
 
 logger = logging.getLogger("neon_veil.multiplayer")
@@ -104,6 +105,20 @@ class MultiplayerHub:
     def __init__(self) -> None:
         self._connections: dict[str, ConnectedPlayer] = {}
         self._rooms: dict[str, MultiplayerRoom] = {}
+        self._sessions: dict[str, CoopMatchSession] = {}
+        self._completed_receipts: dict[str, dict[str, dict[str, Any]]] = {}
+        self._match_history: dict[str, list[dict[str, Any]]] = {}
+
+    def get_completed_receipt(
+        self,
+        *,
+        session_id: str,
+        player_id: str,
+    ) -> dict[str, Any] | None:
+        return self._completed_receipts.get(session_id, {}).get(player_id)
+
+    def get_match_history(self, player_id: str) -> list[dict[str, Any]]:
+        return list(self._match_history.get(player_id, []))
 
     def get_status_snapshot(self) -> dict[str, Any]:
         active_rooms = sum(1 for r in self._rooms.values() if r.status != "closed")
@@ -286,6 +301,22 @@ class MultiplayerHub:
                 await self.start_session(player_id=player_id, room_id=payload["roomId"])
                 return
 
+            if event_type == "player_sync":
+                await self.handle_player_sync(player_id=player_id, payload=payload)
+                return
+
+            if event_type == "coop_attack":
+                await self.handle_coop_attack(player_id=player_id, payload=payload)
+                return
+
+            if event_type == "coop_objective_action":
+                await self.handle_coop_objective_action(player_id=player_id, payload=payload)
+                return
+
+            if event_type == "team_chat":
+                await self.handle_team_chat(player_id=player_id, payload=payload)
+                return
+
             raise MultiplayerError("UNSUPPORTED_EVENT", f"Unsupported event type '{event_type}'.")
         except MultiplayerError as exc:
             await self._send_error(player_id, exc.code, exc.message)
@@ -447,11 +478,16 @@ class MultiplayerHub:
             room.status = "closed"
             room.session_state = "ended"
             self._rooms.pop(room.room_id, None)
+            self._sessions.pop(room.room_id, None)
         else:
             if room.host_player_id == player_id:
                 next_host = next(iter(room.players.values()))
                 next_host.is_host = True
                 room.host_player_id = next_host.player_id
+
+            coop = self._sessions.get(room.room_id)
+            if coop is not None:
+                coop.mark_player_disconnected(player_id)
 
             room_dict = room.to_dict()
             await self._broadcast_to_room(
@@ -465,6 +501,11 @@ class MultiplayerHub:
                 room.room_id,
                 {"type": "room_updated", "payload": {"room": room_dict}},
             )
+            if coop is not None:
+                await self._broadcast_to_room(
+                    room.room_id,
+                    {"type": "coop_state_sync", "payload": {"coopState": coop.to_snapshot()}},
+                )
 
     async def quick_match(
         self,
@@ -577,18 +618,215 @@ class MultiplayerHub:
                 conn.status = "in_match"
 
         room_dict = room.to_dict()
+        session_id = f"session-{uuid4().hex[:10]}"
+        coop = CoopMatchSession(
+            session_id=session_id,
+            room_id=room.room_id,
+            mission_id=room.mission_id,
+            environment_id=room.environment_id,
+            players=room_dict["players"],
+        )
+        self._sessions[room.room_id] = coop
+
         session_payload = {
             "room": room_dict,
-            "sessionId": f"session-{uuid4().hex[:10]}",
-            "startedAt": _now_iso(),
+            "sessionId": session_id,
+            "startedAt": coop.started_at,
+            "coopState": coop.to_snapshot(),
         }
         await self._broadcast_to_room(
             room.room_id,
             {"type": "session_started", "payload": session_payload},
         )
+        await self._broadcast_to_room(
+            room.room_id,
+            {"type": "coop_state_sync", "payload": {"coopState": coop.to_snapshot()}},
+        )
         await self._broadcast_rooms_list()
         await self._broadcast_presence()
         return session_payload
+
+    async def handle_player_sync(self, player_id: str, payload: Any) -> None:
+        player = self._require_connected_player(player_id)
+        if not isinstance(payload, dict) or payload.get("roomId") != player.room_id:
+            raise MultiplayerError("NOT_IN_ROOM", "You must belong to the active co-op room.")
+        coop = self._sessions.get(player.room_id)
+        if coop is None:
+            raise MultiplayerError("COOP_SESSION_NOT_FOUND", "Co-op match has not started.")
+        try:
+            updated_player, failure_reason = coop.update_player_state(player_id, payload)
+        except (ValueError, KeyError, TypeError) as exc:
+            raise MultiplayerError("INVALID_PLAYER_SYNC", str(exc)) from exc
+
+        await self._broadcast_to_room(
+            coop.room_id,
+            {
+                "type": "player_state_updated",
+                "payload": {"roomId": coop.room_id, "player": updated_player.to_dict()},
+            },
+            exclude_player_id=player_id,
+        )
+        if failure_reason:
+            await self._broadcast_to_room(
+                coop.room_id,
+                {
+                    "type": "coop_mission_failed",
+                    "payload": {
+                        "sessionId": coop.session_id,
+                        "roomId": coop.room_id,
+                        "reason": failure_reason,
+                    },
+                },
+            )
+
+    async def handle_coop_attack(self, player_id: str, payload: Any) -> None:
+        player = self._require_connected_player(player_id)
+        if not isinstance(payload, dict) or payload.get("roomId") != player.room_id:
+            raise MultiplayerError("NOT_IN_ROOM", "You must belong to the active co-op room.")
+        coop = self._sessions.get(player.room_id)
+        if coop is None:
+            raise MultiplayerError("COOP_SESSION_NOT_FOUND", "Co-op match has not started.")
+
+        target_id = payload.get("targetId")
+        weapon_id = str(payload.get("weaponId", "pistol"))
+        raw_damage = payload.get("rawDamage", 0)
+        if not isinstance(target_id, str) or not isinstance(raw_damage, (int, float)):
+            raise MultiplayerError("INVALID_ATTACK", "Valid targetId and rawDamage are required.")
+
+        try:
+            result = coop.apply_attack(
+                player_id,
+                target_id=target_id,
+                weapon_id=weapon_id,
+                raw_damage=float(raw_damage),
+            )
+        except ValueError as exc:
+            code = str(exc)
+            raise MultiplayerError(code, f"Co-op attack rejected ({code}).") from exc
+
+        await self._broadcast_to_room(
+            coop.room_id,
+            {
+                "type": "coop_enemy_updated",
+                "payload": {
+                    "roomId": coop.room_id,
+                    "enemy": result["enemy"],
+                    "attackerPlayerId": result["attackerPlayerId"],
+                    "damageApplied": result["damageApplied"],
+                    "attackerStats": result["attackerStats"],
+                },
+            },
+        )
+        if result["objectiveChanged"]:
+            await self._broadcast_to_room(
+                coop.room_id,
+                {
+                    "type": "coop_objective_updated",
+                    "payload": {
+                        "roomId": coop.room_id,
+                        "objectives": [o.to_dict() for o in coop.objectives],
+                        "notification": f"{player.display_name} neutralized {result['enemy']['name']}!",
+                    },
+                },
+            )
+        if result["completionPayload"]:
+            await self._finalize_coop_completion(coop, result["completionPayload"])
+
+    async def handle_coop_objective_action(self, player_id: str, payload: Any) -> None:
+        player = self._require_connected_player(player_id)
+        if not isinstance(payload, dict) or payload.get("roomId") != player.room_id:
+            raise MultiplayerError("NOT_IN_ROOM", "You must belong to the active co-op room.")
+        coop = self._sessions.get(player.room_id)
+        if coop is None:
+            raise MultiplayerError("COOP_SESSION_NOT_FOUND", "Co-op match has not started.")
+
+        action_type = str(payload.get("actionType", ""))
+        target_id = str(payload.get("targetId", ""))
+        try:
+            result = coop.apply_objective_action(
+                player_id,
+                action_type=action_type,
+                target_id=target_id,
+            )
+        except ValueError as exc:
+            code = str(exc)
+            raise MultiplayerError(code, f"Objective action rejected ({code}).") from exc
+
+        await self._broadcast_to_room(
+            coop.room_id,
+            {
+                "type": "coop_objective_updated",
+                "payload": {
+                    "roomId": coop.room_id,
+                    "objectives": result["objectives"],
+                    "notification": result["notification"],
+                },
+            },
+        )
+        if result["completionPayload"]:
+            await self._finalize_coop_completion(coop, result["completionPayload"])
+
+    async def handle_team_chat(self, player_id: str, payload: Any) -> None:
+        player = self._require_connected_player(player_id)
+        if not isinstance(payload, dict) or payload.get("roomId") != player.room_id:
+            raise MultiplayerError("NOT_IN_ROOM", "Join a squad room before sending team chat.")
+        coop = self._sessions.get(player.room_id)
+        if coop is None:
+            raise MultiplayerError("COOP_SESSION_NOT_FOUND", "Team chat requires an active co-op match.")
+        raw_text = str(payload.get("text", ""))
+        try:
+            msg = coop.add_chat_message(player_id, raw_text)
+        except ValueError as exc:
+            code = str(exc)
+            raise MultiplayerError(code, f"Chat message rejected ({code}).") from exc
+
+        await self._broadcast_to_room(
+            coop.room_id,
+            {
+                "type": "coop_chat_message",
+                "payload": {"roomId": coop.room_id, "message": msg},
+            },
+        )
+
+    async def _finalize_coop_completion(
+        self,
+        coop: CoopMatchSession,
+        completion_payload: dict[str, Any],
+    ) -> None:
+        receipt_map: dict[str, dict[str, Any]] = {}
+        for reward in completion_payload["individualRewards"]:
+            pid = str(reward["playerId"])
+            entry = {
+                **reward,
+                "missionId": completion_payload["missionId"],
+                "bossDefeatedId": completion_payload["bossDefeatedId"],
+                "completedAt": completion_payload["completedAt"],
+            }
+            receipt_map[pid] = entry
+            history_list = self._match_history.setdefault(pid, [])
+            history_list.insert(
+                0,
+                {
+                    "sessionId": completion_payload["sessionId"],
+                    "missionId": completion_payload["missionId"],
+                    "xpEarned": reward["xpEarned"],
+                    "creditsEarned": reward["creditsEarned"],
+                    "damageDealt": reward["damageDealt"],
+                    "eliminations": reward["eliminations"],
+                    "completedAt": completion_payload["completedAt"],
+                },
+            )
+            if len(history_list) > 25:
+                del history_list[25:]
+
+        self._completed_receipts[coop.session_id] = receipt_map
+        room = self._rooms.get(coop.room_id)
+        if room is not None:
+            room.session_state = "ended"
+        await self._broadcast_to_room(
+            coop.room_id,
+            {"type": "coop_mission_completed", "payload": completion_payload},
+        )
 
     def _require_connected_player(self, player_id: str) -> ConnectedPlayer:
         player = self._connections.get(player_id)
@@ -611,6 +849,7 @@ class MultiplayerHub:
                 logger.debug("Ignoring socket close failure on shutdown for %s.", pid)
         self._connections.clear()
         self._rooms.clear()
+        self._sessions.clear()
 
     async def _safe_send(self, player_id: str, envelope: dict[str, Any]) -> bool:
         conn = self._connections.get(player_id)
