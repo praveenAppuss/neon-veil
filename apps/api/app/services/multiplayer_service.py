@@ -187,17 +187,14 @@ class MultiplayerHub:
         return player
 
     async def unregister_connection(self, player_id: str) -> None:
-        player = self._connections.get(player_id)
+        player = self._connections.pop(player_id, None)
         if player is None:
             return
 
         if player.room_id:
-            try:
-                await self.leave_room(player_id, player.room_id, notify_leaver=False)
-            except MultiplayerError:
-                player.room_id = None
+            await self._cleanup_room_membership(player_id, player.room_id)
 
-        self._connections.pop(player_id, None)
+        await self._broadcast_rooms_list()
         await self._broadcast_presence()
 
     async def handle_raw_event(self, player_id: str, data: Any) -> None:
@@ -426,16 +423,22 @@ class MultiplayerHub:
         if not target_room_id or player.room_id != target_room_id:
             raise MultiplayerError("NOT_IN_ROOM", "You are not currently inside that room.")
 
-        room = self._rooms.get(target_room_id)
         player.room_id = None
         player.status = "online"
 
+        await self._cleanup_room_membership(player_id, target_room_id)
+
+        if notify_leaver:
+            await self._safe_send(
+                player_id,
+                {"type": "room_left", "payload": {"roomId": target_room_id}},
+            )
+        await self._broadcast_rooms_list()
+        await self._broadcast_presence()
+
+    async def _cleanup_room_membership(self, player_id: str, target_room_id: str) -> None:
+        room = self._rooms.get(target_room_id)
         if room is None:
-            if notify_leaver:
-                await self._safe_send(
-                    player_id, {"type": "room_left", "payload": {"roomId": target_room_id}}
-                )
-            await self._broadcast_presence()
             return
 
         room.players.pop(player_id, None)
@@ -462,14 +465,6 @@ class MultiplayerHub:
                 room.room_id,
                 {"type": "room_updated", "payload": {"room": room_dict}},
             )
-
-        if notify_leaver:
-            await self._safe_send(
-                player_id,
-                {"type": "room_left", "payload": {"roomId": target_room_id}},
-            )
-        await self._broadcast_rooms_list()
-        await self._broadcast_presence()
 
     async def quick_match(
         self,

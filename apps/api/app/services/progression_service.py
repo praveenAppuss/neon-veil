@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.exceptions import AppError
 from app.models.progression import PlayerProgression
 from app.repositories.progression_repository import DEFAULT_SKILL_LEVELS, ProgressionRepository
+from app.schemas.achievements import PlayerAchievementItemSchema
 from app.schemas.progression import (
     EquipWeaponRequest,
     MissionCompletionRequest,
@@ -19,6 +20,8 @@ from app.schemas.progression import (
     SelectWorldRequest,
     WeaponUnlockRecordResponse,
 )
+from app.services.achievement_service import evaluate_player_achievements
+from app.services.level_math import LevelProgress, calculate_xp_required_for_level, compute_level_progress
 from app.services.weapon_inventory import (
     ensure_inventory_initialized,
     equip_weapon_slot,
@@ -39,35 +42,6 @@ from app.services.world_progression import (
 MAX_SKILL_LEVEL = 5
 MAX_CLAIM_HISTORY = 200
 VALID_SKILL_IDS = tuple(DEFAULT_SKILL_LEVELS.keys())
-
-
-@dataclass(frozen=True)
-class LevelProgress:
-    level: int
-    current_level_xp: int
-    xp_for_next_level: int
-
-
-def calculate_xp_required_for_level(level: int) -> int:
-    safe_level = max(1, level)
-    return 200 + (safe_level - 1) * 120
-
-
-def compute_level_progress(total_xp: int) -> LevelProgress:
-    remaining = max(0, total_xp)
-    level = 1
-    required = calculate_xp_required_for_level(level)
-
-    while remaining >= required:
-        remaining -= required
-        level += 1
-        required = calculate_xp_required_for_level(level)
-
-    return LevelProgress(
-        level=level,
-        current_level_xp=remaining,
-        xp_for_next_level=required,
-    )
 
 
 def get_skill_upgrade_cost(current_rank: int) -> int | None:
@@ -100,7 +74,10 @@ def compute_player_attributes(skill_levels: dict[str, int]) -> PlayerAttributesR
     )
 
 
-def _to_response(record: PlayerProgression) -> ProgressionResponse:
+def _to_response(
+    record: PlayerProgression,
+    newly_unlocked_achievements: list[PlayerAchievementItemSchema] | None = None,
+) -> ProgressionResponse:
     ensure_inventory_initialized(record)
     ensure_world_initialized(record)
     lvl = compute_level_progress(record.total_xp)
@@ -146,13 +123,16 @@ def _to_response(record: PlayerProgression) -> ProgressionResponse:
         unlocked_mission_ids=list(record.unlocked_mission_ids or ["mission-01-signal-breach"]),
         mission_results=mission_results,
         defeated_boss_ids=list(record.defeated_boss_ids or []),
+        newly_unlocked_achievements=newly_unlocked_achievements or [],
     )
 
 
 def get_player_progression(session: Session, profile_key: str) -> ProgressionResponse:
     repo = ProgressionRepository(session)
     record = repo.get_or_create(profile_key)
-    return _to_response(record)
+    unlocked = evaluate_player_achievements(session, record)
+    saved = repo.save(record) if unlocked else record
+    return _to_response(saved, newly_unlocked_achievements=unlocked)
 
 
 def record_mission_completion(
@@ -210,9 +190,10 @@ def record_mission_completion(
         record.current_mission_id = payload.mission_id
 
     evaluate_weapon_unlocks(record, source=f"Mission: {payload.mission_id}")
+    unlocked_achievements = evaluate_player_achievements(session, record)
 
     saved = repo.save(record)
-    return _to_response(saved)
+    return _to_response(saved, newly_unlocked_achievements=unlocked_achievements)
 
 
 def purchase_skill_upgrade(
@@ -250,9 +231,10 @@ def purchase_skill_upgrade(
     record.upgrade_points -= cost
     skills[payload.skill_id] = current_rank + 1
     record.skill_levels = skills
+    unlocked_achievements = evaluate_player_achievements(session, record)
 
     saved = repo.save(record)
-    return _to_response(saved)
+    return _to_response(saved, newly_unlocked_achievements=unlocked_achievements)
 
 
 def equip_weapon(
@@ -280,8 +262,11 @@ def purchase_weapon_upgrade(
         stat_id=payload.stat_id,
         transaction_id=payload.transaction_id,
     )
+    unlocked_achievements = (
+        evaluate_player_achievements(session, record) if applied else []
+    )
     saved = repo.save(record) if applied else record
-    return _to_response(saved)
+    return _to_response(saved, newly_unlocked_achievements=unlocked_achievements)
 
 
 def select_world(
@@ -296,5 +281,6 @@ def select_world(
         environment_id=payload.environment_id,
         mission_id=payload.mission_id,
     )
+    unlocked_achievements = evaluate_player_achievements(session, record)
     saved = repo.save(record)
-    return _to_response(saved)
+    return _to_response(saved, newly_unlocked_achievements=unlocked_achievements)

@@ -6,6 +6,13 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 13 — Achievements & Global Leaderboard
+- Added configurable achievement catalog across 7 categories (`combat`, `mission`, `boss`, `exploration`, `weapon`, `progression`, `multiplayer`), 5 rarity tiers, and 6 leaderboard category definitions in `@neon-veil/shared` (`constants/achievements.ts`, `types/achievements.ts`).
+- Implemented persistent SQLAlchemy achievement models (`AchievementDefinition`, `PlayerAchievement`) and Alembic migration `20261214_0006` with indexed summary columns (`bosses_defeated_count`, `unlocked_achievement_count`, `multiplayer_victories`) on `player_progressions`.
+- Added server-authoritative achievement evaluation (`achievement_service.py`, `GET /api/v1/achievements`, `POST /api/v1/achievements/claim`) tied into verified progression events (`mission-complete`, skill/weapon upgrades, world unlocks) with duplicate reward prevention (`reward_granted` + `processed_reward_ids`) and sliding-window API rate limiting (`core/rate_limit.py`).
+- Built real SQL-ranked Global Leaderboard (`leaderboard_service.py`, `GET /api/v1/leaderboard`) with tie handling (`1, 1, 3`), pagination, per-user rank highlights, strict PII exclusion, and truthful `available: false` handling for unimplemented co-op match victories.
+- Built cyberpunk `AchievementsPage` (`/achievements`) and `LeaderboardPage` (`/leaderboard`) interfaces, Redux slice (`achievementsSlice.ts`), Main Menu links, Vitest/Pytest suites, and protocol documentation (`docs/achievements-leaderboard.md`).
+
 ### Stage 12 — Multiplayer Foundation
 - Added shared multiplayer event contracts, room/presence/session types, capacity bounds (`2–4`), exponential backoff helpers, and runtime envelope validators in `@neon-veil/shared` (`constants/multiplayer.ts`, `types/multiplayer.ts`, `API_PATHS_MULTIPLAYER`).
 - Built FastAPI WebSocket multiplayer hub (`apps/api/app/services/multiplayer_service.py`, `apps/api/app/api/v1/endpoints/multiplayer.py`, `apps/api/app/schemas/multiplayer.py`) with optional JWT authentication, live player presence tracking, unique room lifecycle (`create_room`, `join_room`, `leave_room`, `set_ready`, `start_session`), duplicate membership & full/closed room guards, Quick Match matchmaking, host migration, and disconnect cleanup.

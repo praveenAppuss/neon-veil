@@ -57,6 +57,10 @@ class ProgressionRepository(BaseRepository[PlayerProgression]):
             unlocked_environment_ids=["neon_city"],
             unlocked_mission_ids=["mission-01-signal-breach"],
             mission_results={},
+            defeated_boss_ids=[],
+            bosses_defeated_count=0,
+            unlocked_achievement_count=0,
+            multiplayer_victories=0,
         )
         self.session.add(record)
         self.session.commit()

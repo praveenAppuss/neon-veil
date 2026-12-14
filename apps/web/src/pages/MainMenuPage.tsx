@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import {
   ArrowLeft,
   Award,
+  BarChart3,
   Cpu,
   Crosshair,
   Globe,
@@ -9,6 +10,7 @@ import {
   RotateCcw,
   Sliders,
   Sparkles,
+  Trophy,
   Users,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -183,6 +185,24 @@ export function MainMenuPage() {
 
           <MenuOptionButton
             indexLabel="07"
+            label="ACHIEVEMENTS"
+            description="Service commendations, combat milestones, and XP bounties."
+            icon={<Trophy className="h-4 w-4" />}
+            accent="violet"
+            onClick={() => navigate('/achievements')}
+          />
+
+          <MenuOptionButton
+            indexLabel="08"
+            label="LEADERBOARD"
+            description="Global rankings across levels, XP, bosses, and missions."
+            icon={<BarChart3 className="h-4 w-4" />}
+            accent="cyan"
+            onClick={() => navigate('/leaderboard')}
+          />
+
+          <MenuOptionButton
+            indexLabel="09"
             label="SETTINGS"
             description="Adjust audio channels, display mode, and graphics quality."
             icon={<Sliders className="h-4 w-4" />}
@@ -191,7 +211,7 @@ export function MainMenuPage() {
           />
 
           <MenuOptionButton
-            indexLabel="08"
+            indexLabel="10"
             label="CREDITS"
             description="View project attribution, developer credit, and stack."
             icon={<Award className="h-4 w-4" />}

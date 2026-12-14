@@ -1,10 +1,12 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom';
 import { AppShell } from '../components/layout/AppShell';
+import { AchievementsPage } from '../pages/AchievementsPage';
 import { ArsenalPage } from '../pages/ArsenalPage';
 import { CreditsPage } from '../pages/CreditsPage';
 import { EngineShellPage } from '../pages/EngineShellPage';
 import { IntroPage } from '../pages/IntroPage';
 import { LandingPage } from '../pages/LandingPage';
+import { LeaderboardPage } from '../pages/LeaderboardPage';
 import { MainMenuPage } from '../pages/MainMenuPage';
 import { MultiplayerLobbyPage } from '../pages/MultiplayerLobbyPage';
 import { PlayPage } from '../pages/PlayPage';
@@ -49,6 +51,14 @@ export const router = createBrowserRouter([
   {
     path: '/multiplayer',
     element: <MultiplayerLobbyPage />,
+  },
+  {
+    path: '/achievements',
+    element: <AchievementsPage />,
+  },
+  {
+    path: '/leaderboard',
+    element: <LeaderboardPage />,
   },
   {
     path: '/progression',
