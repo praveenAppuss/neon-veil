@@ -138,6 +138,13 @@ async def multiplayer_websocket_endpoint(
     websocket: WebSocket,
     settings: Settings = Depends(get_settings),
 ) -> None:
+    if settings.app_env == "production":
+        origin = (websocket.headers.get("origin") or "").strip().rstrip("/")
+        allowed = {o.rstrip("/") for o in settings.cors_origins}
+        if origin and origin not in allowed:
+            await websocket.close(code=4403, reason="WebSocket origin not allowed")
+            return
+
     try:
         player_id, display_name, is_authenticated = _resolve_ws_player_identity(
             websocket=websocket,

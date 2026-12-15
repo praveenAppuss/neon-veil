@@ -31,6 +31,7 @@ class Settings(BaseSettings):
         env_file=str(ROOT_ENV_FILE),
         env_file_encoding="utf-8",
         case_sensitive=False,
+        populate_by_name=True,
         extra="ignore",
     )
 
@@ -76,6 +77,18 @@ class Settings(BaseSettings):
             self.app_debug = False
             if not self.jwt_secret_key:
                 raise ValueError("JWT_SECRET_KEY must be set in production environments.")
+            lowered_secret = self.jwt_secret_key.lower()
+            if (
+                lowered_secret.startswith("replace_with")
+                or lowered_secret.startswith("changeme")
+            ):
+                raise ValueError("JWT_SECRET_KEY must not use a placeholder value in production.")
+            if len(self.jwt_secret_key) < 32:
+                raise ValueError("JWT_SECRET_KEY must be at least 32 characters in production.")
+            if not self.cors_origins or "*" in self.cors_origins:
+                raise ValueError(
+                    "CORS_ORIGINS must specify explicit trusted origins (wildcard '*' disallowed in production)."
+                )
         elif not self.jwt_secret_key:
             # Ephemeral per-process fallback for local dev/test when .env is absent.
             self.jwt_secret_key = secrets.token_urlsafe(32)
