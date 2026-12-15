@@ -12,6 +12,18 @@ REPO_ROOT = Path(__file__).resolve().parents[4]
 ROOT_ENV_FILE = REPO_ROOT / ".env"
 
 
+def normalize_database_url(url: str | None) -> str | None:
+    """Normalizes managed PostgreSQL URLs (postgres://, postgresql://) to psycopg3 dialect."""
+    if not url:
+        return url
+    trimmed = url.strip()
+    if trimmed.startswith("postgres://"):
+        return f"postgresql+psycopg://{trimmed[len('postgres://'):]}"
+    if trimmed.startswith("postgresql://"):
+        return f"postgresql+psycopg://{trimmed[len('postgresql://'):]}"
+    return trimmed
+
+
 class Settings(BaseSettings):
     """Environment-driven application configuration without hardcoded secrets."""
 
@@ -25,11 +37,12 @@ class Settings(BaseSettings):
     app_name: str = "NEON VEIL: THE LAST SIGNAL"
     app_env: Literal["development", "test", "staging", "production"] = "development"
     app_debug: bool = True
-    app_version: str = "0.2.0"
+    app_version: str = "1.0.0"
 
     api_host: str = "127.0.0.1"
     api_port: int = 8000
     api_v1_prefix: str = "/api/v1"
+    run_migrations_on_start: bool = Field(default=False, validation_alias="RUN_MIGRATIONS_ON_START")
     cors_origins_raw: str = Field(
         default="http://localhost:5173,http://127.0.0.1:5173",
         validation_alias="CORS_ORIGINS",
@@ -56,10 +69,14 @@ class Settings(BaseSettings):
                 f"postgresql+psycopg://{self.postgres_user}:{self.postgres_password}"
                 f"@{self.postgres_host}:{self.postgres_port}/{self.postgres_db}"
             )
+        else:
+            self.database_url = normalize_database_url(self.database_url)
 
-        if not self.jwt_secret_key:
-            if self.app_env == "production":
+        if self.app_env == "production":
+            self.app_debug = False
+            if not self.jwt_secret_key:
                 raise ValueError("JWT_SECRET_KEY must be set in production environments.")
+        elif not self.jwt_secret_key:
             # Ephemeral per-process fallback for local dev/test when .env is absent.
             self.jwt_secret_key = secrets.token_urlsafe(32)
 
