@@ -33,7 +33,7 @@ def build_engine(database_url: str) -> Engine:
     engine_kwargs: dict[str, object] = {"pool_pre_ping": True}
 
     if backend.startswith("postgresql"):
-        connect_args["connect_timeout"] = 2
+        connect_args["connect_timeout"] = 5
         engine_kwargs["pool_size"] = 5
         engine_kwargs["max_overflow"] = 10
         engine_kwargs["pool_recycle"] = 1800
@@ -129,11 +129,10 @@ def probe_database_health(settings: Settings | None = None) -> DatabaseProbeResu
         )
     except SQLAlchemyError as exc:
         logger.warning("Database connectivity probe failed (%s): %s", dialect, exc.__class__.__name__)
+        engine.dispose()
         return DatabaseProbeResult(
             configured_dialect=dialect,
             connected=False,
             status="unavailable",
             detail=f"Database unreachable ({exc.__class__.__name__}).",
         )
-    finally:
-        engine.dispose()

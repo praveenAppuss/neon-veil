@@ -39,13 +39,28 @@ export type ServerEventListener = (event: MultiplayerServerEvent) => void;
 const WS_READY_CONNECTING = 0;
 const WS_READY_OPEN = 1;
 
-export function buildMultiplayerWsUrl(token?: string | null, callsign?: string): string {
-  const baseHttp = webConfig.apiBaseUrl.replace(/\/+$/, '');
-  const wsBase = baseHttp.startsWith('https://')
-    ? `wss://${baseHttp.slice('https://'.length)}`
-    : baseHttp.startsWith('http://')
-      ? `ws://${baseHttp.slice('http://'.length)}`
-      : baseHttp;
+export function buildMultiplayerWsUrl(
+  token?: string | null,
+  callsign?: string,
+  baseOverride?: string,
+): string {
+  const configuredWs = (baseOverride ?? webConfig.wsBaseUrl ?? '').trim().replace(/\/+$/, '');
+  const baseHttp = (configuredWs || webConfig.apiBaseUrl).replace(/\/+$/, '');
+
+  let resolvedHttpOrWs = baseHttp;
+  if (resolvedHttpOrWs.startsWith('/')) {
+    const origin =
+      typeof window !== 'undefined' && window.location?.origin
+        ? window.location.origin
+        : 'http://127.0.0.1:8000';
+    resolvedHttpOrWs = `${origin}${resolvedHttpOrWs}`;
+  }
+
+  const wsBase = resolvedHttpOrWs.startsWith('https://')
+    ? `wss://${resolvedHttpOrWs.slice('https://'.length)}`
+    : resolvedHttpOrWs.startsWith('http://')
+      ? `ws://${resolvedHttpOrWs.slice('http://'.length)}`
+      : resolvedHttpOrWs;
 
   const url = new URL(`${wsBase}${API_PATHS_MULTIPLAYER.ws}`);
   if (token) {

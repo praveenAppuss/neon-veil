@@ -1,0 +1,27 @@
+# NEON VEIL: THE LAST SIGNAL — Free-Tier Render Blueprint
+# Developed by Praveen MP
+# Deploy Backend API (Render Free Web Service) and pair with Vercel Hobby Static Web + Neon Free PostgreSQL.
+
+services:
+  - type: web
+    name: neon-veil-api
+    runtime: docker
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: ./apps/api
+    plan: free
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: APP_NAME
+        value: NEON VEIL: THE LAST SIGNAL
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: RUN_MIGRATIONS_ON_START
+        value: "true"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_SECRET_KEY
+        generateValue: true

@@ -14,17 +14,17 @@ This repository is structured as a progressive, production-grade monorepo built 
 
 ---
 
-## Planned Technology Stack
+## Technology Stack
 
 | Layer | Technologies |
 | :--- | :--- |
-| **Web Frontend** | React, Vite, TypeScript, Tailwind CSS |
-| **Game Engine** | Phaser 3, TypeScript |
-| **Backend API** | Python, FastAPI, Pydantic v2 |
-| **Persistence** | PostgreSQL, SQLAlchemy 2, Alembic |
-| **Authentication** | JWT (Access & Refresh tokens), Argon2/bcrypt password hashing |
-| **Testing & QA** | Pytest, Vitest / Jest, Playwright (E2E) |
-| **Dependencies Policy** | Open, compatible, stable packages; no paid APIs, paid assets, or paid hosting without explicit approval |
+| **Web Frontend** | React 19, Vite, TypeScript, Tailwind CSS, Redux Toolkit, React Router, Axios, Lucide Icons |
+| **Game Engine** | Phaser 3, TypeScript, procedural audio synthesis & Web Audio SFX (`@neon-veil/game`) |
+| **Backend API** | Python 3.12+, FastAPI, Uvicorn ASGI, Pydantic v2 (`apps/api`) |
+| **Persistence** | PostgreSQL, SQLAlchemy 2, Alembic (migrations `20261212_0001`–`20261214_0007`) |
+| **Authentication & Security** | JWT (HS256), Argon2id (`pwdlib`), DB-verified admin RBAC, Anti-Cheat suspicion auditing, rate limiting |
+| **Testing & QA** | Pytest + FastAPI TestClient/WebSocket, Vitest + React Testing Library (`jsdom`) |
+| **Deployment Policy** | 100% free-tier compatible (Vercel Hobby + Render Free Docker + Neon Free PostgreSQL); zero paid dependencies |
 
 ---
 
@@ -69,9 +69,20 @@ See [docs/git-workflow.md](./docs/git-workflow.md) and [docs/roadmap.md](./docs/
 
 ---
 
-## Setup Direction (Progressive Stages)
+## Implemented Features (Stages 1–18)
 
-> **Current Status:** Stage 14 (Performance Optimization & Release Preparation) complete. See [Deployment Guide](./docs/deployment.md) and [Performance Report](./docs/performance-report.md) for production setup and verified build metrics.
+- **Core Cyberpunk Experience:** Atmospheric Landing, Main Menu, Story Briefing, Settings (master/music/SFX/ambient audio channels, mute, graphics quality, reduced motion), and Credits (*Developed by Praveen MP*).
+- **Action RPG Engine (Phaser 3):** Responsive movement, camera tracking, multi-archetype AI (`Security Drone`, `Cyber Soldier`, `Assassin`, `Heavy Guard`, `Ranged Hunter`, `Elite Commander`), 3-phase telegraphed Boss Battles (`THE WARDEN`, `PHANTOM ZERO`), environmental hazards/relays across 5 sectors (`Neon City`, `Underground Sector`, `Abandoned Industrial Zone`, `Cyber Research Facility`, `Rooftop District`).
+- **Progression, Arsenal & World Map:** XP leveling, 6-node Skill Tree affecting live gameplay stats, 8 fictional weapons across 5 rarity tiers, per-weapon stat upgrades, world unlocking & mission replay.
+- **Online Cooperative Multiplayer:** FastAPI WebSocket rooms (`2–4` players), Quick Match, live remote teammate avatars (`RemotePlayerAvatar`), server-authoritative co-op combat/objectives, HTML-escaped Team Chat, verified co-op match history & rewards.
+- **Achievements, Competitive Ranking & Anti-Cheat:** 12 persistent achievements, Global Leaderboard with Seasonal Competitive MMR (`S1-SIGNAL-ZERO`) & 6 tiers, Anti-Cheat telemetry & gradual cooldowns, and a strictly administrator-restricted Moderation & Security Dashboard (`/admin/security`).
+- **Accessibility & Production Readiness:** Unified dark neon design tokens, Skip-to-Content & keyboard focus management, ARIA progressbars/live alerts, responsive breakpoints, Docker/Render/Vercel/Neon deployment configurations, and full automated test suites.
+
+---
+
+## Setup & Deployment Direction
+
+> **Current Status:** Stage 18 (Production Deployment & Final Launch preparation) complete cleanly on local verification. See [Production Deployment Guide](./docs/deployment.md) for free-tier cloud setup (Vercel + Render + Neon PostgreSQL) and troubleshooting.
 
 ### 1. Environment Variables
 
@@ -118,7 +129,9 @@ Health check & tests:
 ## Documentation Index
 
 - [System Architecture](./docs/architecture.md)
-- [Deployment & Release Guide](./docs/deployment.md)
+- [Production Deployment & Launch Guide](./docs/deployment.md)
+- [UI Design System & Accessibility](./docs/ui-design-system.md)
+- [Anti-Cheat, Security & Competitive Ranking](./docs/security-anticheat-ranking.md)
 - [Performance Report (Stage 14)](./docs/performance-report.md)
 - [Multiplayer Architecture & WebSocket Contracts](./docs/multiplayer.md)
 - [Achievements & Global Leaderboard](./docs/achievements-leaderboard.md)
