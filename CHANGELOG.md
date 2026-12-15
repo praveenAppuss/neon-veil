@@ -6,6 +6,12 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and 
 
 ## [Unreleased]
 
+### Stage 18 — Production Deployment & Final Launch
+- Added production deployment manifests and static SPA fallback routing: `apps/web/vercel.json`, `apps/web/public/_redirects`, `apps/api/Dockerfile`, `apps/api/.dockerignore`, `apps/api/start.sh`, `apps/api/requirements.txt`, and free-tier Blueprint `render.yaml`.
+- Hardened runtime configuration (`apps/api/app/core/config.py`, `apps/api/app/db/session.py`, `apps/web/src/config/env.ts`, `multiplayerConnectionManager.ts`): automatic `postgres://`/`postgresql://` normalization to `postgresql+psycopg://`, enforced >=32-char non-placeholder `JWT_SECRET_KEY`, explicit `CORS_ORIGINS` & WebSocket `Origin` allowlists in production, automatic `app_debug = False` in production, preserved warm DB health pooling, and `wss://`/relative proxy WebSocket resolution.
+- Added automated Alembic migration chain (`20261212_0001`–`20261214_0007`), production security config, and WebSocket URL resolution tests (`apps/api/tests/test_production_release.py`, `apps/web/tests/ProductionConfig.test.ts`).
+- Completed end-to-end free-tier deployment guide (`docs/deployment.md`) covering Vercel + Render + Neon PostgreSQL, admin promotion SQL, `pg_dump`/`pg_restore` backup recovery, and multiplayer scaling limits, alongside updated [README.md](./README.md).
+
 ### Stage 17 — Final UI/UX, Accessibility & Device Optimization
 - Refined the NEON VEIL cyberpunk design system (`tokens.css`, `globals.css`, `index.html`) with unified `:focus-visible` rings, touch-target tokens, `overflow-x: clip` horizontal overflow protection, and full parity between the in-app `reducedMotion` setting (`data-reduced-motion="true"`) and OS `prefers-reduced-motion`.
 - Consolidated reusable UI primitives by expanding `NeonButton` (`sm`/`md`/`lg` sizing), `GlassPanel`, and `GameViewportLayout` (Skip-to-Content link, `#main-content` landmark, wrapping responsive `topSlot`) and adding `EmptyState`, `CyberModal` (`role="dialog"`, Escape close, auto-focus), and `PageHeader`.
